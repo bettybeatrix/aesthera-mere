@@ -31,6 +31,7 @@ export interface PromoCard {
   inclusions: string[];
   image: string;
   bonusText?: string;
+  complimentaryServices?: { name: string; regularValue?: string }[];
   /** Display validity for the current frontend offer. */
   validity?: string;
   /** Offer conditions shown in the details view. */

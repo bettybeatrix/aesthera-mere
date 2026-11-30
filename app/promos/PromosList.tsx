@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import BookingTrigger from "@/components/BookingTrigger";
-import { ChevronRightIcon } from "@/components/Icons";
+import { CalendarIcon, ChevronRightIcon } from "@/components/Icons";
 import type { PromoCard, PricingTable } from "@/types/promo";
 
 // ---------------------------------------------------------------------------
@@ -60,6 +60,8 @@ function CampaignBadge({ label }: { label: string }) {
   );
 }
 
+
+
 // ---------------------------------------------------------------------------
 // Promo Detail Modal
 // ---------------------------------------------------------------------------
@@ -70,182 +72,229 @@ export function PromoModal({
   card: PromoCard;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
+  const panelRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const inclusionsRef = useRef<HTMLElement>(null);
+  const [showDetailsHint, setShowDetailsHint] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [failedImage, setFailedImage] = useState<string | null>(null);
 
-    document.addEventListener("keydown", handler);
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.removeEventListener("keydown", handler);
-      document.body.style.overflow = previousOverflow;
-    };
+  const requestClose = useCallback(() => {
+    if (closeTimer.current) return;
+    setClosing(true);
+    closeTimer.current = setTimeout(onClose, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180);
   }, [onClose]);
 
-  const discountLabel =
-    typeof card.promoPrice === "number" &&
+  useEffect(() => {
+    const content = contentRef.current;
+    const inclusions = inclusionsRef.current;
+    if (!content || !inclusions) return;
+
+    function updateHint() {
+      const viewport = content!.getBoundingClientRect();
+      const heading = inclusions!.getBoundingClientRect();
+      setShowDetailsHint(heading.top >= viewport.bottom - 36);
+    }
+
+    const observer = new ResizeObserver(updateHint);
+    observer.observe(content);
+    observer.observe(inclusions);
+    content.addEventListener("scroll", updateHint, { passive: true });
+    updateHint();
+    return () => {
+      observer.disconnect();
+      content.removeEventListener("scroll", updateHint);
+    };
+  }, [card.id]);
+
+  function viewMoreDetails() {
+    const content = contentRef.current;
+    const inclusions = inclusionsRef.current;
+    if (!content || !inclusions) return;
+    content.scrollTo({
+      top: content.scrollTop + inclusions.getBoundingClientRect().top - content.getBoundingClientRect().top - 12,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+    inclusions.focus({ preventScroll: true });
+  }
+
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    panelRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    document.body.style.overflow = "hidden";
+    function handleKey(event: KeyboardEvent) {
+      // Booking owns keyboard input while its dialog is above this one.
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (dialogs[dialogs.length - 1] !== panelRef.current) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        requestClose();
+      }
+      if (event.key !== "Tab") return;
+      const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>(
+        'button, a[href], summary, input, select, textarea, [tabindex="0"]'
+      ) ?? []).filter(item => item.getClientRects().length && !item.hasAttribute("disabled"));
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    }
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+      document.removeEventListener("keydown", handleKey);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
+    };
+  }, [requestClose]);
+
+  const promoLabel = getPromoPriceLabel(card);
+  const regularLabel = getRegularPriceLabel(card);
+  const fixedPrices = typeof card.promoPrice === "number" &&
     typeof card.regularPrice === "number" &&
-    card.regularPrice > 0
-      ? `${Math.round((1 - card.promoPrice / card.regularPrice) * 100)}% OFF`
-      : card.discountLabel;
+    Number.isFinite(card.promoPrice) && Number.isFinite(card.regularPrice) &&
+    card.promoPrice >= 0 && card.regularPrice > card.promoPrice &&
+    !/from|starting|up to|[–—]|\d\s*-\s*\d/i.test(`${promoLabel ?? ""} ${regularLabel ?? ""}`);
+  const startingPrice = /^(from|starting (?:from|at))\s+/i.test(promoLabel ?? "");
+  const priceText = promoLabel?.replace(/^(from|starting (?:from|at))\s+/i, "") ?? "Price upon inquiry";
+  const declaredSavings = card.savings?.match(/^save\s+₱([\d,]+(?:\.\d+)?)\b/i);
+  const savingsAmount = fixedPrices
+    ? card.regularPrice! - card.promoPrice!
+    : declaredSavings ? Number(declaredSavings[1].replaceAll(",", "")) : null;
+  const discount = fixedPrices
+    ? `${Math.round((1 - card.promoPrice! / card.regularPrice!) * 100)}% OFF`
+    : card.discountLabel;
+  const complimentary = card.complimentaryServices ?? card.inclusions
+    .filter(item => /\b(free|complimentary)\b/i.test(item))
+    .map(name => ({ name: name.replace(/^\+\s*/, ""), regularValue: undefined }));
+  const inclusions = card.inclusions.filter(item => !/\b(free|complimentary)\b/i.test(item));
+  const bonusIsFree = /\b(free|complimentary)\b/i.test(card.bonusText ?? "");
+  const validity = card.validity ?? (card.validUntil ? `Until ${card.validUntil}` : undefined);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#25291f]/45 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="promo-detail-title"
+      className={`promo-campaign-overlay fixed inset-0 z-50 grid place-items-center bg-[#4C5534]/60 p-3 backdrop-blur-sm sm:p-5 ${closing ? "promo-campaign-closing" : ""}`}
+      onClick={requestClose}
     >
-      <div
-        className="flex max-h-[92dvh] w-full max-w-[700px] flex-col overflow-hidden rounded-t-[24px] border border-[#80755F]/20 bg-[#FFFCF3] shadow-2xl sm:rounded-[24px]"
-        onClick={(event) => event.stopPropagation()}
+      <section
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="promo-detail-title"
+        className="promo-campaign-panel relative flex h-[min(680px,90dvh)] w-full max-w-[920px] overflow-hidden rounded-[24px] border border-[#B39552]/30 bg-[#F6F3ED] text-[#4C5534] shadow-2xl"
+        onClick={event => event.stopPropagation()}
       >
-        <header className="flex items-start justify-between gap-5 border-b border-[#80755F]/20 px-6 py-6 sm:px-8">
-          <div className="min-w-0">
-            <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">
-              {card.categoryLabel}
-            </p>
-            <h2 id="promo-detail-title" className="font-seasons mt-2 text-2xl leading-tight text-[#4C5534] sm:text-3xl">
-              {card.title}
-            </h2>
-            <p className="mt-2 font-montserrat text-sm leading-6 text-[#4f6442]">
-              {card.subtitle}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close promo details"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#80755F]/25 text-[#4C5534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C5534]"
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
-          </button>
-        </header>
+        <button type="button" aria-label="Close promo details" onClick={requestClose}
+          className="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full border border-[#B39552]/35 bg-[#F6F3ED] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F6442]">
+          <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+        </button>
 
-        <div className="flex-1 overflow-y-auto px-6 py-6 sm:px-8">
-          <section aria-label="Promotion pricing" className="rounded-2xl border border-[#4f6442]/20 bg-white p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">
-                Special promotional price
-              </span>
-              {discountLabel && (
-                <span className="rounded-full bg-[#4C5534] px-3 py-1.5 font-montserrat text-[10px] font-bold tracking-[0.08em] text-white">
-                  {discountLabel}
-                </span>
-              )}
-            </div>
-            <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-1">
-              <span className="font-seasons text-4xl leading-none text-[#4C5534] sm:text-5xl">
-                {getPromoPriceLabel(card) ?? "Price upon inquiry"}
-              </span>
-              {getRegularPriceLabel(card) && (
-                <span className="pb-1 font-montserrat text-sm text-[#80755F] line-through">
-                  {getRegularPriceLabel(card)}
-                </span>
-              )}
-            </div>
-            {card.savings && (
-              <p className="mt-3 font-montserrat text-xs font-semibold text-[#4f6442]">
-                {card.savings}
-              </p>
+        <div className="flex min-h-0 w-full flex-col md:grid md:grid-cols-[45%_55%]">
+          <div className="relative h-36 shrink-0 overflow-hidden bg-[#4F6442]/10 sm:h-44 md:h-full">
+            {card.image && failedImage !== card.image ? (
+              <Image src={card.image} alt={card.title} fill sizes="(max-width: 767px) 95vw, 415px"
+                className="object-cover" onError={() => setFailedImage(card.image)} />
+            ) : (
+              <div className="flex h-full items-center justify-center px-8 text-center font-seasons text-3xl">{card.title}</div>
             )}
-            {card.bonusText && (
-              <p className="mt-2 font-montserrat text-xs leading-5 text-[#80755F]">
-                {card.bonusText}
-              </p>
-            )}
-          </section>
-
-          <section className="mt-6">
-            <h3 className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">
-              About this offer
-            </h3>
-            <p className="mt-2 font-montserrat text-sm leading-7 text-[#4C5534]">
-              {card.description}
-            </p>
-          </section>
-
-          <div className="mt-6 grid gap-4 border-y border-[#80755F]/15 py-5 sm:grid-cols-2">
-            <div>
-              <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.14em] text-[#80755F]">
-                Package / sessions
-              </p>
-              <p className="mt-2 font-montserrat text-xs leading-6 text-[#4C5534]">
-                {card.sessions ?? "As specified in the treatment inclusions"}
-              </p>
-            </div>
-            <div>
-              <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.14em] text-[#80755F]">
-                Offer validity
-              </p>
-              <p className="mt-2 font-montserrat text-xs leading-6 text-[#4C5534]">
-                {card.validity ?? (card.validUntil ? `Until ${card.validUntil}` : "While the offer is active")}
-              </p>
-            </div>
           </div>
 
-          {card.recommendedFor && card.recommendedFor.length > 0 && (
-            <section className="mt-6">
-              <h3 className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">
-                Recommended for
-              </h3>
-              <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {card.recommendedFor.map((item, idx) => (
-                  <li key={idx} className="flex items-start gap-2 font-montserrat text-xs leading-5 text-[#4C5534]">
-                    <span className="mt-0.5 text-[#4f6442]" aria-hidden="true">✓</span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-10 pt-5 sm:px-7">
+              <header className="md:pr-10">
+                {card.badge && <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#4F6442]"><CampaignBadge label={card.badge} /></p>}
+                <p className="mt-3 font-montserrat text-[9px] uppercase tracking-[0.14em]">{card.categoryLabel}</p>
+                <h2 id="promo-detail-title" className="mt-1 font-seasons text-[clamp(1.9rem,4vw,2.7rem)] leading-none">{card.title}</h2>
+              </header>
 
-          <section className="mt-6">
-            <h3 className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">
-              Inclusions
-            </h3>
-            <ul className="mt-3 space-y-3">
-              {card.inclusions.map((item, idx) => (
-                <li key={idx} className="flex items-start gap-3 font-montserrat text-xs leading-6 text-[#4C5534]">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#4f6442]" aria-hidden="true" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
+              <section aria-label="Promotion pricing" className="promo-campaign-pricing mt-4 rounded-2xl bg-[#4C5534] px-4 py-3 text-white">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-montserrat text-[9px] font-medium uppercase tracking-[0.12em]">For as low as</p>
+                  {discount && <span className="ml-auto shrink-0 rounded-full bg-[#F6F3ED] px-2.5 py-1 font-montserrat text-[9px] font-semibold text-[#4C5534]">{discount}</span>}
+                </div>
+                {regularLabel && (
+                  <p className="mt-1.5 flex flex-wrap items-baseline gap-1.5">
+                    <span className="font-montserrat text-[10px] text-white/80">Regular price</span>
+                    <s className="font-montserrat text-sm font-medium text-white/80 decoration-1">{regularLabel}</s>
+                  </p>
+                )}
+                <p className="mt-1 font-seasons text-[clamp(2.2rem,5vw,3.6rem)] leading-tight [overflow-wrap:anywhere]">{priceText}</p>
+                {savingsAmount !== null && savingsAmount > 0 && (
+                  <div className="mt-2 border-t border-[#B39552]/70 pt-2">
+                    <p className="flex items-start gap-2 text-[#F6F3ED]">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" className="mt-1 size-4 shrink-0 text-[#B39552]" aria-hidden="true">
+                        <path d="M3 4h7l10 10-7 7L3 11V4Z" strokeLinejoin="round" />
+                        <circle cx="7.5" cy="8.5" r="1" />
+                      </svg>
+                      <span className="font-seasons text-[clamp(1.15rem,2.3vw,1.4rem)] leading-snug md:whitespace-nowrap">Save {formatPrice(savingsAmount)} on this offer</span>
+                    </p>
+                    {!startingPrice && /per bottle/i.test(promoLabel ?? "") && <p className="mt-1 font-montserrat text-[9px] leading-4 text-white/75">Savings per bottle.</p>}
+                  </div>
+                )}
+              </section>
 
-          {card.terms && card.terms.length > 0 && (
-            <section className="mt-6 border-t border-[#80755F]/15 pt-5">
-              <h3 className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">
-                Terms and conditions
-              </h3>
-              <ul className="mt-3 space-y-2">
-                {card.terms.map((term, idx) => (
-                  <li key={idx} className="font-montserrat text-xs leading-6 text-[#80755F]">
-                    {idx + 1}. {term}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+              {(complimentary.length > 0 || bonusIsFree) && (
+                <section className="mt-4 rounded-xl border border-[#B39552] bg-white p-4">
+                  <h3 className="flex items-center gap-2 font-seasons text-xl">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" className="size-4" aria-hidden="true"><path d="M4 10h16v10H4zM3 6h18v4H3zM12 6v14" /><path d="M12 6H8.5A2.5 2.5 0 1 1 11 3.5L12 6Zm0 0h3.5A2.5 2.5 0 1 0 13 3.5L12 6Z" /></svg>
+                    Complimentary Perks
+                  </h3>
+                  <ul className="mt-2 space-y-2">
+                    {(complimentary.length ? complimentary : [{name: card.bonusText!, regularValue: undefined}]).map((item, index) => (
+                      <li key={index} className="flex items-start justify-between gap-3 font-montserrat text-[11px] leading-5">
+                        <span>{item.name}{item.regularValue && <s className="ml-2 opacity-70">{item.regularValue}</s>}</span>
+                        <strong className="shrink-0 text-[#4F6442]">FREE</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
-          <BookingTrigger
-            initialTreatment={card.title}
-            className="mt-8 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#4C5534] px-5 font-montserrat text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#4C5534]"
-          >
-            Avail This Promo <ChevronRightIcon className="h-4 w-4" />
-          </BookingTrigger>
-          <p className="mt-3 text-center font-montserrat text-[10px] leading-5 text-[#80755F]">
-            Final eligibility, treatment plan, availability, and applicable terms are confirmed by the clinic.
-          </p>
+              {(inclusions.length > 0 || card.sessions) && (
+                <section ref={inclusionsRef} tabIndex={-1} aria-label="What's included" className="mt-4 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4F6442]">
+                  <h3 className="font-seasons text-xl">What&apos;s Included</h3>
+                  <ul className="mt-2 space-y-2 font-montserrat text-[11px] leading-5">
+                    {inclusions.map((item, index) => <li key={index} className="flex gap-2"><span aria-hidden="true">✓</span><span>{item}</span></li>)}
+                    {card.sessions && <li className="flex gap-2"><span aria-hidden="true">✓</span><span>{card.sessions}</span></li>}
+                  </ul>
+                </section>
+              )}
+
+              {validity && <p className="mt-4 flex items-start gap-2 border-t border-[#B39552]/40 pt-3 font-montserrat text-[10px] leading-5"><CalendarIcon className="mt-0.5 size-4 shrink-0" />{validity}</p>}
+              {!!card.terms?.length && (
+                <details className="promo-campaign-terms mt-3 font-montserrat text-[11px] leading-5">
+                  <summary className="cursor-pointer rounded-sm py-2 font-semibold focus-visible:outline-2 focus-visible:outline-[#4F6442]">Terms and conditions</summary>
+                  <ol className="list-decimal space-y-2 pb-2 pl-4">{card.terms.map((term, index) => <li key={index}>{term}</li>)}</ol>
+                </details>
+              )}
+            </div>
+            <footer className="relative shrink-0 border-t border-[#B39552]/30 bg-[#F6F3ED] px-5 py-4 sm:px-7">
+              {showDetailsHint && (
+                <button type="button" onClick={viewMoreDetails}
+                  className="absolute inset-x-0 bottom-full flex min-h-9 flex-col items-center justify-center gap-0.5 bg-[#F6F3ED] font-montserrat text-[9px] font-medium text-[#4F6442] hover:text-[#4C5534] focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#4F6442]">
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-full h-12 bg-gradient-to-b from-[#F6F3ED]/0 via-[#F6F3ED]/80 to-[#F6F3ED]" />
+                  View more details
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.2" className="promo-details-chevron size-3" aria-hidden="true">
+                    <path d="m5 5 3 3 3-3M5 9l3 3 3-3" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              )}
+              <BookingTrigger initialTreatment={card.title}
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#4C5534] px-5 font-montserrat text-xs font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-[#4F6442] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F6442] motion-reduce:transform-none motion-reduce:transition-none">
+                Avail This Promo <ChevronRightIcon className="size-4" />
+              </BookingTrigger>
+            </footer>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

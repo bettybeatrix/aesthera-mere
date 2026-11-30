@@ -1,5 +1,54 @@
 @import "tailwindcss";
 
+@keyframes promo-campaign-enter {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.promo-campaign-overlay { animation: promo-campaign-enter 220ms ease-out; }
+.promo-campaign-panel { transition: opacity 180ms ease, transform 180ms ease; }
+.promo-campaign-pricing {
+  background:
+    radial-gradient(ellipse at top right, rgba(197, 174, 124, 0.4), transparent 70%),
+    linear-gradient(135deg, #4F6442 0%, #4C5534 100%);
+}
+.promo-campaign-panel .overflow-y-auto { scrollbar-width: none; }
+.promo-campaign-panel .overflow-y-auto::-webkit-scrollbar { display: none; }
+@font-face {
+  font-family: "Promo Seasons";
+  src: url("/fonts/Fontspring-DEMO-theseasons-reg.otf") format("opentype");
+  font-weight: 400;
+  font-display: swap;
+  /* The demo font substitutes artwork for punctuation; use the serif fallback for symbols. */
+  unicode-range: U+0020, U+0030-0039, U+0041-005A, U+0061-007A, U+00C0-024F, U+20B1;
+}
+.promo-campaign-panel .font-seasons { font-family: "Promo Seasons", Georgia, serif; }
+.promo-campaign-closing .promo-campaign-panel { opacity: 0; transform: scale(0.98); }
+.promo-campaign-closing { opacity: 0; transition: opacity 180ms ease; }
+.promo-campaign-terms::details-content {
+  block-size: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: block-size 180ms ease, opacity 180ms ease, content-visibility 180ms allow-discrete;
+}
+.promo-campaign-terms[open]::details-content { block-size: auto; opacity: 1; }
+@keyframes promo-details-nudge {
+  0%, 100% { transform: translateY(-1px); }
+  50% { transform: translateY(2px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .promo-details-chevron { animation: promo-details-nudge 1.8s ease-in-out infinite; }
+}
+@supports (interpolate-size: allow-keywords) {
+  .promo-campaign-terms { interpolate-size: allow-keywords; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .promo-campaign-overlay, .promo-campaign-panel, .promo-campaign-terms::details-content {
+    animation: none;
+    transition: none;
+  }
+}
+
 
 :root {
   --color-primary: #485D40;
