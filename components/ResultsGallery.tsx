@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { treatmentResults, type ResultPhoto } from "@/data/results";
 import styles from "./ResultsGallery.module.css";
 
@@ -32,6 +32,59 @@ function Comparison({ item, enlarged = false, eager = false }: {
             fill sizes={sizes} quality={90} preload={eager} className={styles.photo} />
         </div>
       </figure>)}
+    </div>
+  );
+}
+
+function BeforeAfterSlider({ item }: { item: ComparisonItem }) {
+  const [position, setPosition] = useState(50);
+  const sliderStyle = {
+    "--slider-position": `${position}%`,
+  } as CSSProperties;
+
+  return (
+    <div
+      className={styles.comparisonSlider}
+      style={sliderStyle}
+      role="group"
+      aria-label={`Interactive before and after comparison for ${item.title}`}
+    >
+      <Image
+        src={item.photo.after}
+        alt={`After ${item.title}, ${item.photo.view}`}
+        fill
+        sizes="(max-width: 700px) 90vw, 880px"
+        quality={90}
+        className={styles.sliderPhoto}
+      />
+      <div className={styles.beforeLayer} aria-hidden="true">
+        <Image
+          src={item.photo.before}
+          alt=""
+          fill
+          sizes="(max-width: 700px) 90vw, 880px"
+          quality={90}
+          className={styles.sliderPhoto}
+        />
+      </div>
+      <span className={`${styles.sliderLabel} ${styles.beforeLabel}`}>Before</span>
+      <span className={`${styles.sliderLabel} ${styles.afterLabel}`}>After</span>
+      <div className={styles.sliderDivider} aria-hidden="true">
+        <span className={styles.sliderHandle}>
+          <ChevronLeftIcon />
+          <ChevronRightIcon />
+        </span>
+      </div>
+      <input
+        type="range"
+        min="0"
+        max="100"
+        value={position}
+        onChange={(event) => setPosition(Number(event.target.value))}
+        className={styles.sliderRange}
+        aria-label={`Reveal before or after photo for ${item.title}`}
+        aria-valuetext={`${position}% before photo visible`}
+      />
     </div>
   );
 }
@@ -68,7 +121,7 @@ function ResultViewer({ item, position, total, onClose, onPrevious, onNext }: {
           <div><h2 id="result-viewer-title">{item.title}</h2></div>
           <button type="button" autoFocus onClick={onClose} className={styles.iconButton} aria-label="Close result"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg></button>
         </div>
-        <div className={styles.viewerPhotoArea}><Comparison item={item} enlarged /></div>
+        <div className={styles.viewerPhotoArea}><BeforeAfterSlider item={item} /></div>
         <div className={styles.viewerFooter}>
           <p id="result-viewer-note">Results vary per individual.</p>
           {total > 1 && <div className={styles.viewerControls}>
@@ -145,7 +198,7 @@ export default function ResultsGallery() {
           {visibleGroups.map((group) => <section key={group.title} className={`${styles.resultGroup} ${group.items.length > 1 ? styles.wideGroup : ""}`} aria-label={`${group.title} results`}>
             <div className={styles.groupHeading}><h2>{group.title}</h2></div>
             <div className={styles.groupGrid}>
-              {group.items.map((item) => <article key={item.id}>
+              {group.items.map((item, itemIndex) => <article key={item.id} data-motion="card" data-motion-delay={String((itemIndex % 3) * 90)}>
                 <button type="button" className={styles.resultCard} onClick={() => setSelectedId(item.id)} aria-label={`View ${item.title}: ${item.photo.view}`} aria-haspopup="dialog">
                   <Comparison item={item} eager={visible.indexOf(item) < 2} />
                   <span className={styles.expandIcon} aria-hidden="true">
@@ -156,7 +209,7 @@ export default function ResultsGallery() {
             </div>
           </section>)}
         </div>
-        {filtered.length > featured.length && <div className={styles.moreResults}><button type="button" className={styles.viewAll} aria-expanded={expanded} aria-controls="results-grid" onClick={() => setExpanded((value) => !value)}>{expanded ? "Show fewer results" : "View all results"}</button></div>}
+        {filtered.length > featured.length && <div className={styles.moreResults}><button type="button" data-magnetic className={styles.viewAll} aria-expanded={expanded} aria-controls="results-grid" onClick={() => setExpanded((value) => !value)}>{expanded ? "Show fewer results" : "View all results"}</button></div>}
         <p className={styles.resultsNote}>Results vary per individual.</p>
       </section>
       {selected && <ResultViewer item={selected} position={selectedIndex + 1} total={selectedGroup.length} onClose={closeViewer} onPrevious={() => changeResult(-1)} onNext={() => changeResult(1)} />}

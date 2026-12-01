@@ -67,15 +67,12 @@ export default function AboutPage() {
         <section className="relative border-b border-[#80755F]/15">
           <div className="mx-auto grid max-w-[1280px] items-end gap-10 px-6 pb-12 pt-14 md:px-10 md:pb-16 md:pt-20 lg:grid-cols-[1.1fr_0.9fr]">
             <div>
-              <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.24em] text-[#80755F]">
-                Our story · Our standard
-              </p>
-              <h1 className="mt-5 max-w-[760px] font-seasons text-[clamp(3.8rem,8vw,7.2rem)] leading-[0.88] tracking-[-0.045em]">
+              <h1 className="max-w-[760px] font-seasons text-[clamp(3.8rem,8vw,7.2rem)] leading-[0.94] tracking-[-0.045em]">
                 Care with
-                <span className="block italic text-[#7A8560]">lasting meaning.</span>
+                <span className="block pb-[0.08em] italic text-[#7A8560]">lasting meaning.</span>
               </h1>
             </div>
-            <div className="border-l border-[#B59A67]/60 pb-1 pl-6 md:pl-8">
+            <div data-motion="text" data-motion-delay="140" className="border-l border-[#B59A67]/60 pb-1 pl-6 md:pl-8">
               <p className="font-montserrat max-w-[480px] text-sm leading-7 text-[#6F7568] md:text-[15px] md:leading-8">
                 Aesthera Mère is RiveraMère Innovations Inc.&apos;s flagship aesthetic
                 clinic—created around the belief that beauty care should combine
@@ -108,12 +105,12 @@ export default function AboutPage() {
                   treatment options.
                 </p>
               </div>
-              <div className="rounded-[24px] border border-[#80755F]/15 bg-[#F4F1E8] p-7 text-[#4C5534]">
+              <div data-motion="card" data-motion-delay="120" className="rounded-[24px] border border-[#80755F]/15 bg-[#F4F1E8] p-7 text-[#4C5534]">
                 <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">
                   Founded
                 </p>
                 <p className="mt-2 font-seasons text-4xl">2025</p>
-                <div className="my-5 h-px bg-[#80755F]/15" />
+                <div data-motion="rule" data-motion-delay="220" className="my-5 h-px bg-[#80755F]/15" />
                 <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">
                   Parent company
                 </p>
@@ -137,7 +134,7 @@ export default function AboutPage() {
                   <span className="block italic text-[#7A8560]">Care should be, too.</span>
                 </h2>
               </div>
-              <blockquote className="border-l border-[#B59A67] pl-7 font-seasons text-[26px] leading-[1.25] text-[#4C5534] md:pl-10 md:text-[34px]">
+              <blockquote data-motion="text" data-motion-delay="120" className="border-l border-[#B59A67] pl-7 font-seasons text-[26px] leading-[1.25] text-[#4C5534] md:pl-10 md:text-[34px]">
                 “Rather than simply providing services, we aim to build lasting
                 relationships founded on genuine care, professional excellence,
                 and integrity.”
@@ -145,8 +142,8 @@ export default function AboutPage() {
             </div>
 
             <div className="mt-14 grid gap-px overflow-hidden rounded-[24px] border border-[#4C5534]/10 bg-[#4C5534]/10 md:grid-cols-2 xl:grid-cols-5">
-              {values.map((value) => (
-                <article key={value.number} className="min-h-[220px] bg-[#FFFCF3] p-7">
+              {values.map((value, index) => (
+                <article key={value.number} data-motion="card" data-motion-delay={String(index * 80)} className="min-h-[220px] bg-[#FFFCF3] p-7">
                   <p className="font-montserrat text-[10px] font-semibold tracking-[0.2em] text-[#B59A67]">
                     {value.number}
                   </p>
@@ -198,16 +195,19 @@ export default function AboutPage() {
               </div>
               <Link
                 href="/contact"
-                className="hidden min-h-11 items-center gap-2 rounded-full border border-[#4C5534]/30 px-5 font-montserrat text-[11px] font-semibold sm:inline-flex"
+                data-magnetic
+                className="group hidden min-h-11 items-center gap-2 rounded-full border border-[#4C5534]/30 px-5 font-montserrat text-[11px] font-semibold transition-colors hover:bg-[#4C5534] hover:text-white sm:inline-flex"
               >
-                Visit Us <ChevronRightIcon className="h-4 w-4" />
+                Visit Us <ChevronRightIcon className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
               </Link>
             </div>
             <div className="grid gap-4 md:grid-cols-12 md:grid-rows-2">
               {facilityImages.map((image, index) => (
                 <figure
                   key={image.src}
-                  className={`relative overflow-hidden rounded-[20px] bg-[#E6E1D5] ${
+                  data-motion="image"
+                  data-motion-delay={String(index * 110)}
+                  className={`group relative overflow-hidden rounded-[20px] bg-[#E6E1D5] ${
                     index === 0
                       ? "aspect-[4/3] md:col-span-7 md:row-span-2 md:aspect-auto"
                       : "aspect-[16/10] md:col-span-5"
@@ -218,7 +218,7 @@ export default function AboutPage() {
                     alt={image.alt}
                     fill
                     sizes={index === 0 ? "(max-width: 768px) 100vw, 58vw" : "(max-width: 768px) 100vw, 42vw"}
-                    className="object-cover transition-transform duration-700 hover:scale-[1.02]"
+                    className="object-cover transition-transform duration-[1100ms] ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:scale-[1.04]"
                   />
                 </figure>
               ))}

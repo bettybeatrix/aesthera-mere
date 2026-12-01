@@ -24,7 +24,8 @@ function ChevronIcon({ open }: { open: boolean }) {
 export default function FAQContent() {
   const [activeCategory, setActiveCategory] = useState<FAQCategory | "All">("All");
   const [search, setSearch] = useState("");
-  const [openId, setOpenId] = useState<string | null>(FAQ_ITEMS[0]?.id ?? null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const visibleFAQs = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -48,16 +49,17 @@ export default function FAQContent() {
 
   return (
     <>
-      <section className="border-b border-[#80755F]/15 px-6 py-10 md:px-10 md:py-12">
-        <div className="mx-auto max-w-[1280px] text-center">
-          <div>
-            <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#80755F]">
-              Aesthera Mère · Help Center
-            </p>
-            <h1 className="font-seasons mt-2 text-[clamp(2.4rem,5vw,4rem)] leading-none text-[#4C5534]">
+      <section className="faq-hero-display border-b border-[#80755F]/15 px-6 py-12 md:px-10 md:py-16">
+        <div className="mx-auto grid max-w-[1280px] items-end gap-8 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="relative z-10">
+            <span aria-hidden="true" className="mb-5 block h-px w-12 bg-[#C9AD76]" />
+            <h1 className="max-w-[760px] font-seasons text-[clamp(3rem,6.2vw,6.6rem)] leading-[0.94] tracking-[-0.035em] text-[#4C5534]">
               What you need to know.
             </h1>
           </div>
+          <span aria-hidden="true" className="faq-hero-watermark hidden font-seasons text-[clamp(5rem,12vw,10rem)] leading-[0.72] sm:block">
+            FAQs
+          </span>
         </div>
       </section>
 
@@ -122,10 +124,7 @@ export default function FAQContent() {
         <div>
           <div className="mb-5 flex items-center justify-between gap-4 border-b border-[#80755F]/20 pb-4">
             <div>
-              <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">
-                {activeCategory === "All" ? "The essentials" : activeCategory}
-              </p>
-              <h2 className="font-seasons mt-1 text-2xl text-[#4C5534]">
+              <h2 className="font-seasons text-2xl text-[#4C5534]">
                 FAQs
               </h2>
             </div>
@@ -137,11 +136,17 @@ export default function FAQContent() {
           {visibleFAQs.length > 0 ? (
             <div className="divide-y divide-[#80755F]/20">
               {visibleFAQs.map((item, index) => {
-                const open = openId === item.id;
+                const open = hoveredId === item.id || openId === item.id;
                 const answerId = `faq-answer-${item.id}`;
                 const showsBookingAction = /\b(book|booking|consultation)\b/i.test(item.question);
                 return (
-                  <article key={item.id} className="py-1">
+                  <article
+                    key={item.id}
+                    data-motion-delay={String(Math.min(index * 40, 320))}
+                    className="py-1"
+                    onMouseEnter={() => setHoveredId(item.id)}
+                    onMouseLeave={() => setHoveredId(null)}
+                  >
                     <button
                       type="button"
                       aria-expanded={open}
@@ -164,16 +169,23 @@ export default function FAQContent() {
                       </span>
                       <ChevronIcon open={open} />
                     </button>
-                    {open && (
-                      <div id={answerId} className="pb-6 pl-10 pr-8 sm:pl-12">
-                        <p className="max-w-[680px] font-montserrat text-sm leading-7 text-[#777568]">
-                          {item.answer}
-                        </p>
-                        {showsBookingAction && (
-                          <BookingTrigger className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#4C5534] px-6 font-montserrat text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#4C5534]" />
-                        )}
+                    <div
+                      id={answerId}
+                      data-open={open}
+                      aria-hidden={!open}
+                      className="faq-answer-grid"
+                    >
+                      <div>
+                        <div className="pb-6 pl-10 pr-8 sm:pl-12">
+                          <p className="max-w-[680px] font-montserrat text-sm leading-7 text-[#777568]">
+                            {item.answer}
+                          </p>
+                          {showsBookingAction && (
+                            <BookingTrigger className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#4C5534] px-6 font-montserrat text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#4C5534]" />
+                          )}
+                        </div>
                       </div>
-                    )}
+                    </div>
                   </article>
                 );
               })}
@@ -195,10 +207,7 @@ export default function FAQContent() {
       <section className="px-6 pb-16 md:px-10 md:pb-24">
         <div className="mx-auto flex max-w-[1180px] flex-col items-start justify-between gap-6 rounded-[24px] border border-[#80755F]/20 bg-white px-6 py-9 sm:flex-row sm:items-center sm:px-10">
           <div className="max-w-[620px]">
-            <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#80755F]">
-              Still have questions?
-            </p>
-            <h2 className="font-seasons mt-2 text-3xl leading-tight text-[#4C5534] sm:text-4xl">
+            <h2 className="font-seasons text-3xl leading-tight text-[#4C5534] sm:text-4xl">
               Let&apos;s talk about your goals.
             </h2>
             <p className="mt-3 font-montserrat text-xs leading-6 text-[#80755F]">

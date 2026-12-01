@@ -15,9 +15,8 @@ export default function Treatments() {
     <section id="treatments" className="bg-[#FFFCF3] px-5 py-10 font-montserrat md:px-10 md:py-14">
       <div className="mx-auto max-w-[1280px]">
         <div className="mb-9 text-center">
-          <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.22em] text-[#80755F]">The Aesthera Collection</p>
-          <h2 className="text-4xl leading-tight text-[#4C5534] md:text-5xl" style={{ fontFamily: '"The Seasons", Georgia, serif' }}>Explore Our Treatments</h2>
-          <p className="mt-3 text-sm text-[#80755F]">Discover care thoughtfully curated for you.</p>
+          <h2 data-motion="title" data-motion-delay="0" className="text-4xl leading-tight text-[#4C5534] md:text-5xl" style={{ fontFamily: '"The Seasons", Georgia, serif' }}>Explore Our Treatments</h2>
+          <p data-motion="text" data-motion-delay="100" className="mt-3 text-sm text-[#80755F]">Discover care thoughtfully curated for you.</p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
@@ -25,15 +24,15 @@ export default function Treatments() {
             const open = expanded === i;
             const base = `/treatments/${category.slug}`;
             return (
-              <article key={category.slug} className="group relative">
-                <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-[#80755F] shadow-[0_12px_28px_rgba(76,85,52,0.12)]">
+              <article key={category.slug} data-motion="card" data-motion-delay={String(100 + i * 90)} className="group relative">
+                <div data-motion="image" className="relative aspect-[3/4] overflow-hidden rounded-xl bg-[#80755F] shadow-[0_12px_28px_rgba(76,85,52,0.12)]">
                   <Image
                     src={category.image}
                     alt=""
                     fill
                     quality={90}
                     sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw"
-                    className="object-cover object-center transition-transform duration-700 ease-out motion-reduce:transition-none group-hover:scale-105 group-focus-within:scale-105"
+                    className="object-cover object-center transition-transform duration-[1100ms] ease-[cubic-bezier(0.19,0.9,0.24,1)] motion-reduce:transition-none group-hover:scale-[1.045] group-focus-within:scale-[1.045]"
                   />
                   <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#4C5534]/95 via-[#4C5534]/20 to-transparent transition-colors duration-500" />
                   <div aria-hidden="true" className="absolute inset-0 bg-[#4C5534]/90 opacity-0 transition-opacity duration-300 motion-reduce:transition-none lg:group-hover:opacity-100 lg:group-focus-within:opacity-100" />
@@ -62,7 +61,7 @@ export default function Treatments() {
                     <h3 className="mb-2 text-xl leading-tight" style={{ fontFamily: '"The Seasons", Georgia, serif' }}>{category.name}</h3>
                     <div className="border-t border-white/40 pt-1">
                       {category.groups.map((group) => (
-                        <Link key={group.slug} href={`${base}/${group.slug}`} scroll={true} className="am-desktop-treatment-link flex min-h-9 items-center justify-between gap-2 border-b border-white/20 py-1.5 text-[11px] leading-snug transition-colors hover:text-[#FFFCF3] focus-visible:outline-2 focus-visible:outline-white xl:text-xs">
+                        <Link key={group.slug} href={`${base}/${group.slug}`} scroll={true} className="am-desktop-treatment-link flex min-h-9 items-center justify-between gap-2 border-b border-white/20 py-1.5 text-[11px] leading-snug transition-all duration-200 hover:pl-1.5 hover:text-[#FFFCF3] focus-visible:outline-2 focus-visible:outline-white xl:text-xs">
                           <span>{group.title}</span><ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
                         </Link>
                       ))}
@@ -92,6 +91,7 @@ export default function Treatments() {
         <div className="mt-8 text-center">
           <button
             type="button"
+            data-magnetic
             aria-haspopup="dialog"
             aria-controls="treatments-mega-menu"
             onClick={() => setTreatmentsOpen(true)}

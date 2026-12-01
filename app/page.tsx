@@ -9,13 +9,11 @@ import About from "@/components/About";
 import Promos from "@/components/Promos";
 import Consultation from "@/components/Consultation";
 import Footer from "@/components/Footer";
-import HomeScrollEffects from "@/components/HomeScrollEffects";
 
 export default function Home() {
   return (
     <>
       <Navbar />
-      <HomeScrollEffects />
 
       <main id="top">
         {/* 1. Hero */}

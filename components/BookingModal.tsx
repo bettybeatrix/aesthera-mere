@@ -218,6 +218,14 @@ export default function BookingModal({
       ? "Online Consultation"
       : "In-Clinic Consultation"
     : treatment || "Treatment not selected";
+  const bookingReady = Boolean(date && time && privacy);
+  const bookingStatus = !date
+    ? "Choose a preferred date to continue."
+    : !time
+      ? "Choose a preferred time to continue."
+      : !privacy
+        ? "Accept the Privacy Policy to preview your request."
+        : "Ready to preview your appointment request.";
 
   function changeMonth(direction: number) {
     const next = new Date(year, monthIndex + direction, 1);
@@ -281,15 +289,15 @@ export default function BookingModal({
         </header>}
 
         {submitted ? (
-          <section className="px-5 pb-5 pt-7 text-center sm:px-8 md:flex md:flex-1 md:flex-col md:justify-center">
+          <section className="booking-step-enter px-5 pb-5 pt-7 text-center sm:px-8 md:flex md:flex-1 md:flex-col md:justify-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#C9AD76] bg-[#F8F5EC]" aria-hidden="true">
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#4C5534] shadow-sm">
                 <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6" /></svg>
               </span>
             </div>
             <p className="mt-3 font-montserrat text-[10px] font-medium uppercase tracking-[0.28em] text-[#80755F]">AESTHERA MÈRE</p>
-            <h2 id="booking-title" tabIndex={-1} className="mx-auto mt-1 font-seasons text-[33px] leading-[1.08] text-[#4C5534] outline-none">Your appointment has been successfully booked.</h2>
-            <p className="mx-auto mt-2 font-montserrat text-[12px] leading-5 text-[#777568]">We look forward to welcoming you to Aesthera Mère.</p>
+            <h2 id="booking-title" tabIndex={-1} className="mx-auto mt-1 font-seasons text-[33px] leading-[1.08] text-[#4C5534] outline-none">Your appointment request is ready.</h2>
+            <p className="mx-auto mt-2 max-w-[560px] font-montserrat text-[12px] leading-5 text-[#777568]">The clinic team will still confirm your preferred doctor, date, and time.</p>
 
             <div className="mt-4 rounded-[12px] border border-[#DAD2C2] bg-white p-4 text-left">
               <div className="flex items-center justify-between gap-3 border-b border-[#E3DDD1] pb-3">
@@ -308,7 +316,7 @@ export default function BookingModal({
             </div>
           </section>
         ) : preview ? (
-          <section className="px-5 pb-5 pt-7 sm:px-7 md:flex md:flex-1 md:flex-col md:justify-center">
+          <section className="booking-step-enter px-5 pb-5 pt-7 sm:px-7 md:flex md:flex-1 md:flex-col md:justify-center">
             <div className="text-center">
               <div className="mx-auto h-px w-10 bg-[#C9AD76]" />
               <p className="mt-2 font-montserrat text-[10px] uppercase tracking-[0.24em] text-[#80755F]">The Final Details</p>
@@ -352,7 +360,7 @@ export default function BookingModal({
           <form
             id="booking-form"
             onSubmit={handleSubmit}
-            className="grid items-start gap-4 px-4 pb-2 lg:grid-cols-[0.92fr_1.08fr] lg:px-6"
+            className="booking-step-enter grid items-start gap-4 px-4 pb-2 lg:grid-cols-[0.92fr_1.08fr] lg:px-6"
           >
             {/* LEFT WHITE CARD */}
             <section className={cardClass}>
@@ -648,11 +656,15 @@ export default function BookingModal({
                 {showDoctorField && doctor && (
                   <p className="text-[11px] text-[#777568]">Preferred Doctor: {doctor}</p>
                 )}
+                <p id="booking-readiness" role="status" aria-live="polite" className={`mt-1 text-[10px] ${bookingReady ? "text-[#4C5534]" : "text-[#8A7452]"}`}>
+                  {bookingStatus}
+                </p>
               </div>
               <button
                 type="submit"
                 form="booking-form"
-                disabled={!date || !time || !privacy}
+                disabled={!bookingReady}
+                aria-describedby="booking-readiness"
                 className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#4C5534] px-6 py-3 font-montserrat text-[12px] font-medium text-white transition hover:bg-[#39432D] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C5534] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Preview Appointment Request <ChevronRightIcon className="h-4 w-4" />

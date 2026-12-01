@@ -102,7 +102,7 @@ export default function Hero() {
               priority={index === 0}
               quality={90}
               sizes="100vw"
-              className="object-cover object-center"
+              className={`object-cover object-center ${activeSlide === index ? "hero-ken-burns-active" : ""}`}
             />
           </div>
         ))}
@@ -127,7 +127,7 @@ export default function Hero() {
               priority={index === 0}
               quality={90}
               sizes="(max-width: 639px) 100vw, 1px"
-              className="object-cover"
+              className={`object-cover ${activeMobileSlide === index ? "hero-ken-burns-active" : ""}`}
               style={{ objectPosition: position }}
             />
           </div>
@@ -153,29 +153,35 @@ export default function Hero() {
       <div className="hero-scroll-content relative z-10 mx-auto w-full max-w-[1440px] px-6 pb-32 pt-[310px] sm:py-24 md:px-10 lg:px-16">
         <div className="max-w-[780px]">
           <h1 className="hero-intro-title font-seasons max-w-[760px] text-center text-[clamp(2.5rem,5vw,5rem)] leading-[1.08] tracking-[-0.025em] text-white sm:text-left">
-            Premium Aesthetic,
-            <br />
-            Made Accessible.
+            <span className="hero-title-mask">
+              <span className="hero-title-line">Premium Aesthetic,</span>
+            </span>
+            <span className="hero-title-mask">
+              <span className="hero-title-line hero-title-line-delayed italic">Made Accessible.</span>
+            </span>
           </h1>
 
           <div className="hero-intro-actions mt-9 flex flex-wrap items-center justify-center gap-3 sm:justify-start sm:gap-4">
             <BookingTrigger
+              data-magnetic
               className="font-montserrat inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#FFFCF3] px-7 py-3 text-[13px] font-semibold text-[#4C5534] transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
             />
 
             <button
               type="button"
+              data-magnetic
               onClick={() => setTreatmentsOpen(true)}
               aria-haspopup="dialog"
               aria-controls="treatments-mega-menu"
-              className="font-montserrat inline-flex min-h-12 items-center justify-center gap-3 rounded-full border border-[#FFFCF3] bg-transparent px-7 py-3 text-[13px] font-semibold text-[#FFFCF3] transition-colors hover:border-[#B39552] hover:bg-[#B39552] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+              className="group font-montserrat inline-flex min-h-12 items-center justify-center gap-3 rounded-full border border-[#FFFCF3] bg-transparent px-7 py-3 text-[13px] font-semibold text-[#FFFCF3] transition-colors hover:border-[#B39552] hover:bg-[#B39552] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
             >
               Explore Treatments
-              <ChevronRightIcon className="h-4 w-4" />
+              <ChevronRightIcon className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:translate-x-1" />
             </button>
           </div>
         </div>
       </div>
+
     </section>
   );
 }

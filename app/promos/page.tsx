@@ -67,9 +67,6 @@ function PromosHero() {
             signature aesthetic and wellness treatments.
           </p>
 
-          <p className="font-montserrat mt-5 max-w-[390px] border-t border-[#E1C48B]/55 pt-4 text-[10px] font-semibold uppercase tracking-[0.19em] text-[#E1C48B]">
-            Exclusive seasonal offers
-          </p>
         </div>
 
         <PromoHeroSlideshow />

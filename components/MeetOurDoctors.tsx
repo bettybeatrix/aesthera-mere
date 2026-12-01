@@ -42,17 +42,19 @@ export default function MeetOurDoctors() {
 
         {/* Section heading */}
         <div className="mb-9 text-center">
-          <div className="mb-4 flex items-center justify-center gap-4">
-            <span className="h-px w-8 bg-[#80755F]/50" />
+          <div data-motion="text" className="mb-4 flex items-center justify-center gap-4">
+            <span data-motion="rule" className="h-px w-8 bg-[#80755F]/50" />
 
             <span className="font-montserrat text-[10px] font-medium uppercase tracking-[0.22em] text-[#80755F]">
               The Experts Behind Aesthera Mère
             </span>
 
-            <span className="h-px w-8 bg-[#80755F]/50" />
+            <span data-motion="rule" className="h-px w-8 bg-[#80755F]/50" />
           </div>
 
           <h2
+            data-motion="title"
+            data-motion-delay="80"
             className="text-[38px] leading-tight text-[#4C5534] md:text-[52px]"
             style={{
               fontFamily: "'The Seasons', Georgia, serif",
@@ -61,7 +63,7 @@ export default function MeetOurDoctors() {
             Meet Our Doctors
           </h2>
 
-          <p className="mx-auto mt-3 max-w-[480px] font-montserrat text-[13px] leading-relaxed text-[#80755F]">
+          <p data-motion="text" data-motion-delay="160" className="mx-auto mt-3 max-w-[480px] font-montserrat text-[13px] leading-relaxed text-[#80755F]">
             Expertise, care, and a personalized approach to beauty.
           </p>
         </div>
@@ -71,10 +73,12 @@ export default function MeetOurDoctors() {
           {doctors.map((doctor) => (
             <article
               key={doctor.id}
+              data-motion="card"
+              data-motion-delay={String(120 + doctors.indexOf(doctor) * 110)}
               className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-[#4C5534]/10 bg-[#4C5534] shadow-[0_8px_28px_rgba(76,85,52,0.09)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(76,85,52,0.17)]"
             >
               {/* Doctor image */}
-              <div className="relative aspect-[4/3.8] overflow-hidden bg-[#FFFCF3]">
+              <div data-motion="image" className="relative aspect-[4/3.8] overflow-hidden bg-[#FFFCF3]">
                 {doctor.image ? (
                   <Image
                     src={doctor.image}
@@ -83,8 +87,8 @@ export default function MeetOurDoctors() {
                     quality={90}
                     sizes="(max-width: 767px) 100vw, 33vw"
                     className={doctor.id === "dr-ian"
-                      ? "object-cover object-[50%_40%] transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                      : "object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.04]"}
+                      ? "object-cover object-[50%_40%] transition-transform duration-[1100ms] ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:scale-[1.045]"
+                      : "object-cover object-top transition-transform duration-[1100ms] ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:scale-[1.045]"}
                   />
                 ) : (
                   <div role="img" aria-label={`Portrait of ${doctor.name} coming soon`} className="flex h-full items-center justify-center bg-gradient-to-br from-[#FFFCF3] to-[#80755F]/20 font-seasons text-6xl text-[#4C5534]/35">DI</div>
@@ -122,16 +126,17 @@ export default function MeetOurDoctors() {
                   <Link
                     href={`/doctors#${doctor.id}`}
                     scroll={false}
+                    data-magnetic
                     onClick={(event) => {
                       if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
                         window.sessionStorage.setItem("aesthera-doctor-profile-scroll", doctor.id);
                       }
                     }}
-                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#FFFCF3] px-4 py-3 font-montserrat text-[12px] font-medium text-[#4C5534] transition-all duration-300 hover:bg-white hover:shadow-[0_4px_14px_rgba(0,0,0,0.10)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFFCF3]"
+                    className="group/btn flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#FFFCF3] px-4 py-3 font-montserrat text-[12px] font-medium text-[#4C5534] transition-all duration-300 hover:bg-white hover:shadow-[0_4px_14px_rgba(0,0,0,0.10)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFFCF3]"
                   >
                     View Profile
 
-                    <ChevronRightIcon className="h-4 w-4" />
+                    <ChevronRightIcon className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover/btn:translate-x-1" />
                   </Link>
                 </div>
               </div>
@@ -143,6 +148,7 @@ export default function MeetOurDoctors() {
         <div className="mt-9 text-center">
           <Link
             href="/doctors"
+            data-magnetic
             className="inline-flex min-h-11 items-center gap-3 border-b border-[#4C5534] pb-1 font-montserrat text-[12px] font-medium tracking-[0.08em] text-[#4C5534] transition-all duration-300 hover:gap-5"
           >
             View All Doctors

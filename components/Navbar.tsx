@@ -68,6 +68,7 @@ function BookingButton({
 }) {
   return (
     <BookingTrigger
+      data-magnetic
       onClick={onClick}
       className={`font-montserrat inline-flex items-center justify-center gap-2 rounded-full bg-[#FFFCF3] px-5 py-3 text-[13px] font-semibold text-[#4C5534] shadow-sm transition-all duration-300 hover:bg-white hover:shadow-md ${
         fullWidth ? "w-full" : "whitespace-nowrap"
@@ -99,7 +100,7 @@ function MobileNavigation({ pathname, onClose, onTreatments }: { pathname: strin
   }, [onClose]);
 
   return (
-    <dialog ref={dialogRef} id="mobile-navigation" aria-labelledby="mobile-menu-title" onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} className="fixed inset-y-0 left-auto right-0 m-0 ml-auto h-dvh max-h-none w-[min(92vw,420px)] max-w-none overflow-y-auto overscroll-contain border-0 bg-[#FFFCF3] p-0 text-[#4C5534] shadow-2xl backdrop:bg-[#4C5534]/45 backdrop:backdrop-blur-sm">
+    <dialog ref={dialogRef} id="mobile-navigation" aria-labelledby="mobile-menu-title" onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} className="mobile-navigation-dialog fixed inset-y-0 left-auto right-0 m-0 ml-auto h-dvh max-h-none w-[min(92vw,420px)] max-w-none overflow-y-auto overscroll-contain border-0 bg-[#FFFCF3] p-0 text-[#4C5534] shadow-2xl backdrop:bg-[#4C5534]/45 backdrop:backdrop-blur-sm">
       <div className="flex min-h-full flex-col px-6 py-6 sm:px-8">
         <div className="flex items-center justify-between gap-4 border-b border-[#80755F]/35 pb-5">
           <div>
@@ -181,8 +182,8 @@ export default function Navbar() {
 
   return (
     <header
-      className={`sticky top-0 z-50 w-full border-b border-white/15 shadow-sm backdrop-blur-md transition-colors duration-300 ${
-        isScrolled ? "bg-[#4C5534]/75" : "bg-[#4C5534]/95"
+      className={`sticky top-0 z-50 w-full border-b border-white/15 backdrop-blur-md transition-[background-color,box-shadow] duration-300 ${
+        isScrolled ? "bg-[#4C5534]/85 shadow-[0_8px_30px_rgba(30,40,22,0.18)]" : "bg-[#4C5534]/95 shadow-sm"
       }`}
     >
 
@@ -253,10 +254,10 @@ export default function Navbar() {
 
     const underline = (
       <span
-        className={`absolute bottom-0 left-0 h-[1.5px] bg-[#FFFCF3] transition-all duration-300 ${
+        className={`absolute bottom-0 left-0 h-[1.5px] w-full origin-left bg-[#FFFCF3] transition-transform duration-300 ease-[cubic-bezier(0.19,0.9,0.24,1)] ${
           active
-            ? "w-full"
-            : "w-0 group-hover:w-full"
+            ? "scale-x-100"
+            : "scale-x-0 group-hover:scale-x-100"
         }`}
       />
     );

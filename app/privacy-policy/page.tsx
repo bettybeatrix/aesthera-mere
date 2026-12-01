@@ -64,11 +64,7 @@ export default function PrivacyPolicyPage() {
 
           {/* Page Heading */}
           <header className="mx-auto max-w-[850px] pb-10 pt-10 text-center md:pb-14 md:pt-14">
-            <p className="font-montserrat text-[11px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">
-              Aesthera Mère Beauty Creations
-            </p>
-
-            <h1 className="mt-4 font-seasons text-[clamp(3.4rem,5.5vw,5.2rem)] leading-[1.05] tracking-[-0.025em]">
+            <h1 className="font-seasons text-[clamp(3.4rem,5.5vw,5.2rem)] leading-[1.05] tracking-[-0.025em]">
               Privacy Policy
             </h1>
 

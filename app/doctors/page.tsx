@@ -147,17 +147,13 @@ export default function DoctorsPage() {
 {/* PAGE INTRODUCTION */}
 <section className="mx-auto max-w-[1200px] px-6 pb-5 pt-14 text-center md:px-10 md:pb-8 md:pt-16">
 
-  <p className="mb-3 font-montserrat text-[10px] font-medium uppercase tracking-[0.25em] text-[#4C5534]">
-    AESTHERA MÈRE · OUR DOCTORS
-  </p>
-
   <h1 className="font-seasons text-[44px] leading-[1.1] text-[#4C5534] sm:text-[50px] md:text-[56px]">
     Meet Our Experts
   </h1>
 
-  <div className="mx-auto my-5 h-px w-14 bg-[#B59A67]" />
+  <div data-motion="rule" className="mx-auto my-5 h-px w-14 bg-[#B59A67]" />
 
-  <p className="mx-auto max-w-[650px] font-montserrat text-[13px] leading-7 text-[#666759] md:text-[14px]">
+  <p data-motion="text" data-motion-delay="100" className="mx-auto max-w-[650px] font-montserrat text-[13px] leading-7 text-[#666759] md:text-[14px]">
     Get to know the medical professionals dedicated to personalized aesthetic care.
   </p>
 
@@ -184,18 +180,18 @@ export default function DoctorsPage() {
 
                   {/* DOCTOR IMAGE */}
                   <div
-                    className={`relative mx-auto w-full max-w-[480px] md:max-w-none ${
+                    className={`group relative mx-auto w-full max-w-[480px] md:max-w-none ${
                       index % 2 === 1 ? "md:order-2" : ""
                     }`}
                   >
-                    <div className="relative aspect-[4/5] overflow-hidden rounded-[20px] bg-[#E8E4DC] shadow-[0_18px_45px_rgba(60,50,30,0.09)]">
+                    <div data-motion="image" className="relative aspect-[4/5] overflow-hidden rounded-[20px] bg-[#E8E4DC] shadow-[0_18px_45px_rgba(60,50,30,0.09)]">
                       <Image
                         src={doctor.image}
                         alt={`Portrait of ${doctor.name}`}
                         fill
                         sizes="(max-width: 768px) 100vw, 45vw"
                         priority={index === 0}
-                        className={`object-cover transition-transform duration-700 motion-reduce:transition-none hover:scale-[1.025] motion-reduce:hover:scale-100 ${
+                        className={`object-cover transition-transform duration-[1100ms] ease-[cubic-bezier(0.19,0.9,0.24,1)] motion-reduce:transition-none group-hover:scale-[1.04] motion-reduce:group-hover:scale-100 ${
                           doctor.id === "dr-ian"
                             ? "object-[50%_40%]"
                             : "object-center"
@@ -210,25 +206,27 @@ export default function DoctorsPage() {
                       index % 2 === 1 ? "md:order-1" : ""
                     }`}
                   >
-                    <p className="mb-3 font-montserrat text-[11px] font-medium uppercase tracking-[0.2em] text-[#4F6442]">
+                    <p data-motion="text" className="mb-3 font-montserrat text-[11px] font-medium uppercase tracking-[0.2em] text-[#4F6442]">
                       {doctor.title}
                     </p>
 
-                    <h2 className="font-bodoni text-[40px] leading-[1.12] text-[#4C5534] sm:text-[46px] lg:text-[52px]">
+                    <h2 data-motion="title" data-motion-delay="60" className="font-bodoni text-[40px] leading-[1.12] text-[#4C5534] sm:text-[46px] lg:text-[52px]">
                       {doctor.name}
                     </h2>
 
-                    <p className="mt-3 font-montserrat text-[12px] leading-6 tracking-wide text-[#777568]">
+                    <p data-motion="text" data-motion-delay="120" className="mt-3 font-montserrat text-[12px] leading-6 tracking-wide text-[#777568]">
                       {doctor.tagline}
                     </p>
 
-                    <div className="my-6 h-px w-14 bg-[#B59A67]" />
+                    <div data-motion="rule" data-motion-delay="160" className="my-6 h-px w-14 bg-[#B59A67]" />
 
                     {/* BIOGRAPHY */}
                     <div className="space-y-4">
                       {doctor.bio.map((paragraph, i) => (
                         <p
                           key={i}
+                          data-motion="text"
+                          data-motion-delay={String(180 + i * 70)}
                           className="font-montserrat text-[13px] leading-[1.9] text-[#666759] md:text-[14px]"
                         >
                           {paragraph}
@@ -246,7 +244,7 @@ export default function DoctorsPage() {
                         {doctor.expertise.map((item) => (
                           <span
                             key={item}
-                            className={`rounded-full border border-[#4C5534]/25 px-4 py-2 font-montserrat text-[11px] leading-5 text-[#4C5534] transition-colors duration-300 hover:border-[#4C5534] hover:bg-[#4C5534] hover:text-white ${
+                            className={`doctor-expertise-chip rounded-full border border-[#4C5534]/25 px-4 py-2 font-montserrat text-[11px] leading-5 text-[#4C5534] transition-colors duration-300 hover:border-[#4C5534] hover:bg-[#4C5534] hover:text-white ${
                               index % 2 === 0
                                 ? "bg-white/60"
                                 : "bg-[#F6F3ED]/70"
@@ -260,6 +258,7 @@ export default function DoctorsPage() {
 
                     {/* BOOKING BUTTON */}
                     <BookingTrigger
+                      data-magnetic
                       initialDoctor={doctor.shortName}
                       className="mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-[#4C5534] px-7 py-3.5 font-montserrat text-[12px] font-medium text-white transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#39432D] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4C5534] motion-reduce:transform-none"
                     />
@@ -271,20 +270,20 @@ export default function DoctorsPage() {
 
                   {/* SECTION EYEBROW */}
                   <div className="mb-9 flex items-center gap-4 md:gap-7">
-                    <span className="h-px flex-1 bg-[#B59A67]/60" />
+                    <span data-motion="rule" className="h-px flex-1 bg-[#B59A67]/60" />
 
-                    <p className="text-center font-montserrat text-[10px] font-medium uppercase tracking-[0.16em] text-[#4C5534] sm:tracking-[0.22em]">
+                    <p data-motion="text" className="text-center font-montserrat text-[10px] font-medium uppercase tracking-[0.16em] text-[#4C5534] sm:tracking-[0.22em]">
                       Professional Background
                     </p>
 
-                    <span className="h-px flex-1 bg-[#B59A67]/60" />
+                    <span data-motion="rule" className="h-px flex-1 bg-[#B59A67]/60" />
                   </div>
 
                   {/* EDITORIAL TWO-COLUMN LAYOUT */}
                   <div className="grid gap-10 md:grid-cols-2 md:gap-12">
 
                     {/* EDUCATION */}
-                    <div>
+                    <div data-motion="card">
                       <p className="mb-2 font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#B59A67]">
                         01 / Education
                       </p>
@@ -309,7 +308,7 @@ export default function DoctorsPage() {
                     </div>
 
                     {/* PROFESSIONAL AFFILIATIONS */}
-                    <div>
+                    <div data-motion="card" data-motion-delay="110">
                       <p className="mb-2 font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#B59A67]">
                         02 / Affiliations
                       </p>

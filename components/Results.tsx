@@ -1,35 +1,66 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
-import Image from "next/image";
+import { useCallback, useState, useEffect } from "react";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
+import { treatmentResults } from "@/data/results";
 
-const results = [
+const bodyPeel = treatmentResults.find((result) => result.id === "body-peel")!;
+const juvelook = treatmentResults.find((result) => result.id === "juvelook")!;
+
+type HomeResult =
+  | { id: string; title: string; kind: "combined"; combined: string }
+  | { id: string; title: string; kind: "split"; before: StaticImageData; after: StaticImageData };
+
+const results: HomeResult[] = [
   {
+    id: "facial-contouring",
     title: "Facial Contouring",
-    image: "/images/results/result1.png",
+    kind: "combined",
+    combined: "/images/results/result1.png",
   },
   {
+    id: "botox",
     title: "Botox",
-    image: "/images/results/result2.png",
+    kind: "combined",
+    combined: "/images/results/result2.png",
   },
   {
+    id: "nose-lift",
     title: "Nose Lift",
-    image: "/images/results/result3.png",
+    kind: "combined",
+    combined: "/images/results/result3.png",
+  },
+  {
+    id: bodyPeel.id,
+    title: bodyPeel.title,
+    kind: "split",
+    before: bodyPeel.photos[0].before,
+    after: bodyPeel.photos[0].after,
+  },
+  {
+    id: juvelook.id,
+    title: juvelook.title,
+    kind: "split",
+    before: juvelook.photos[0].before,
+    after: juvelook.photos[0].after,
   },
 ];
 
 export default function Results() {
-  const [index, setIndex] = useState(0);
+  const [position, setPosition] = useState(0);
   const [visible, setVisible] = useState(3);
+  const [transitionEnabled, setTransitionEnabled] = useState(true);
 
   useEffect(() => {
     const update = () => {
-      if (window.innerWidth < 640) setVisible(1);
-      else if (window.innerWidth < 1024) setVisible(2);
-      else setVisible(3);
+      const nextVisible = window.innerWidth < 640 ? 1 : window.innerWidth < 1024 ? 2 : 3;
+      setVisible(nextVisible);
+      setTransitionEnabled(false);
+      setPosition(0);
+      window.requestAnimationFrame(() => setTransitionEnabled(true));
     };
 
     update();
@@ -37,16 +68,57 @@ export default function Results() {
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  const previous = () =>
-    setIndex((i) => (i - 1 + results.length) % results.length);
+  useEffect(() => {
+    if (
+      results.length < 2 ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
 
-  const next = () =>
-    setIndex((i) => (i + 1) % results.length);
+    const interval = window.setInterval(() => {
+      setPosition((current) =>
+        current < results.length ? current + 1 : current,
+      );
+    }, 5000);
 
-  const visibleResults = Array.from(
-    { length: Math.min(visible, results.length) },
-    (_, offset) => results[(index + offset) % results.length]
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const previous = useCallback(() => {
+    if (position > 0) {
+      setPosition((current) => current - 1);
+      return;
+    }
+
+    setTransitionEnabled(false);
+    setPosition(results.length);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        setTransitionEnabled(true);
+        setPosition(results.length - 1);
+      });
+    });
+  }, [position]);
+
+  const next = useCallback(
+    () =>
+      setPosition((current) =>
+        current < results.length ? current + 1 : current,
+      ),
+    [],
   );
+  const carouselResults = [...results, ...results.slice(0, visible)];
+  const currentResult = position % results.length;
+
+  const finishSlide = () => {
+    if (position !== results.length) return;
+    setTransitionEnabled(false);
+    window.requestAnimationFrame(() => {
+      setPosition(0);
+      window.requestAnimationFrame(() => setTransitionEnabled(true));
+    });
+  };
 
   return (
     <section
@@ -56,45 +128,65 @@ export default function Results() {
       <div className="mx-auto max-w-[1280px]">
         {/* Heading */}
         <div className="mb-11 text-center">
-          <p className="mb-4 font-montserrat text-[11px] uppercase tracking-[0.24em] text-[#80755F]">
-            AESTHERA MÈRE — REAL RESULTS
-          </p>
-
           <h2
+            data-motion="title"
+            data-motion-delay="0"
             className="text-[clamp(34px,5vw,56px)] leading-tight text-[#4C5534]"
             style={{ fontFamily: "The Seasons, Georgia, serif" }}
           >
             The Beauty of Real Results
           </h2>
 
-          <p className="mt-3 font-montserrat text-sm text-[#80755F]">
+          <p data-motion="text" data-motion-delay="100" className="mt-3 font-montserrat text-sm text-[#80755F]">
             Before-and-after highlights shared with signed patient consent.
           </p>
         </div>
 
         {/* Carousel cards */}
-        <div
-          className="grid gap-5 md:gap-6"
-          style={{
-            gridTemplateColumns: `repeat(${visibleResults.length}, minmax(0, 1fr))`,
-          }}
-        >
-          {visibleResults.map((result, offset) => (
+        <div className="overflow-hidden">
+          <div
+            className="flex gap-5"
+            onTransitionEnd={(event) => {
+              if (event.target === event.currentTarget) finishSlide();
+            }}
+            style={{
+              transform: `translate3d(calc(${position} * -1 * ((100% + 1.25rem) / ${visible})), 0, 0)`,
+              transition: transitionEnabled
+                ? "transform 680ms cubic-bezier(0.22, 0.7, 0.28, 1)"
+                : "none",
+            }}
+          >
+          {carouselResults.map((result, offset) => (
             <article
-              key={`${index}-${offset}`}
-              className="min-w-0"
+              key={`${result.id}-${offset}`}
+              data-motion="card"
+              data-motion-delay={String(120 + Math.min(offset, visible - 1) * 110)}
+              className="min-w-0 shrink-0"
+              style={{
+                flexBasis: `calc((100% - ${(visible - 1) * 1.25}rem) / ${visible})`,
+              }}
             >
-              {/* One combined photo per card */}
-              <div className="overflow-hidden rounded-2xl border border-[#80755F]/50 p-[5px]">
+              <div data-motion="image" className="overflow-hidden rounded-2xl border border-[#80755F]/50 p-[5px]">
                 <div className="relative aspect-[15/8] overflow-hidden rounded-xl bg-white">
-                  <Image
-                    src={result.image}
-                    alt={`${result.title} before and after results`}
-                    fill
-                    quality={90}
-                    sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw"
-                    className="object-contain"
-                  />
+                  {result.kind === "combined" ? (
+                    <Image
+                      src={result.combined}
+                      alt={`${result.title} before and after results`}
+                      fill
+                      quality={90}
+                      sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw"
+                      className="object-contain"
+                    />
+                  ) : (
+                    <div className="grid h-full grid-cols-2">
+                      <div className="relative overflow-hidden border-r border-[#80755F]/25">
+                        <Image src={result.before} alt={`Before ${result.title}`} fill quality={90} sizes="(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 17vw" className="object-cover" />
+                      </div>
+                      <div className="relative overflow-hidden">
+                        <Image src={result.after} alt={`After ${result.title}`} fill quality={90} sizes="(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 17vw" className="object-cover" />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -117,6 +209,7 @@ export default function Results() {
               </h3>
             </article>
           ))}
+          </div>
         </div>
 
         {/* Navigation */}
@@ -124,23 +217,25 @@ export default function Results() {
           <div className="mt-9 flex items-center justify-center gap-7">
             <button
               type="button"
+              data-magnetic
               onClick={previous}
               aria-label="Previous results"
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#80755F]/60 text-[#4C5534] transition hover:bg-[#4C5534] hover:text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#80755F]/60 text-[#4C5534] transition-colors duration-300 hover:border-[#4C5534] hover:bg-[#4C5534] hover:text-white"
             >
               <ChevronLeftIcon className="h-5 w-5" />
             </button>
 
             <span className="font-montserrat text-xs tracking-[0.15em] text-[#80755F]">
-              {String(index + 1).padStart(2, "0")} /{" "}
+              {String(currentResult + 1).padStart(2, "0")} /{" "}
               {String(results.length).padStart(2, "0")}
             </span>
 
             <button
               type="button"
+              data-magnetic
               onClick={next}
               aria-label="Next results"
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#80755F]/60 text-[#4C5534] transition hover:bg-[#4C5534] hover:text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#80755F]/60 text-[#4C5534] transition-colors duration-300 hover:border-[#4C5534] hover:bg-[#4C5534] hover:text-white"
             >
               <ChevronRightIcon className="h-5 w-5" />
             </button>
@@ -149,13 +244,10 @@ export default function Results() {
 
         {/* Footer */}
         <div className="mt-7 text-center">
-          <p className="font-montserrat text-[11px] text-[#80755F]">
-            Results vary per individual.
-          </p>
-
           <Link
             href="/results"
-            className="mt-6 inline-flex items-center gap-3 border-b border-[#4C5534] pb-2 font-montserrat text-xs font-medium uppercase tracking-[0.12em] text-[#4C5534] transition hover:gap-5"
+            data-magnetic
+            className="inline-flex items-center gap-3 border-b border-[#4C5534] pb-2 font-montserrat text-xs font-medium uppercase tracking-[0.12em] text-[#4C5534] transition hover:gap-5"
           >
             Explore More Results <ChevronRightIcon className="h-4 w-4" />
           </Link>

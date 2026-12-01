@@ -54,6 +54,9 @@
   --color-primary: #485D40;
   --color-cream: #F7F4EF;
   --color-text: #333333;
+  --ease-editorial: cubic-bezier(0.16, 0.84, 0.28, 1);
+  --ease-snap: cubic-bezier(0.19, 0.9, 0.24, 1);
+  --ease-interactive: cubic-bezier(0.22, 0.7, 0.28, 1);
 }
 
 body {
@@ -132,13 +135,23 @@ body > main {
 @keyframes heroIntroReveal {
   from {
     opacity: 0;
-    translate: 0 22px;
+    transform: translate3d(0, 14px, 0);
   }
 
   to {
     opacity: 1;
-    translate: 0 0;
+    transform: translate3d(0, 0, 0);
   }
+}
+
+@keyframes heroLineReveal {
+  from { transform: translate3d(0, 110%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes heroKenBurns {
+  from { transform: scale(1.08); }
+  to { transform: scale(1.005); }
 }
 
 /* Cinematic hero motion, driven by scroll-linked CSS custom properties. */
@@ -155,51 +168,240 @@ body > main {
   will-change: opacity, translate;
 }
 
-.hero-intro-title,
-.hero-intro-actions {
-  animation: heroIntroReveal 780ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.hero-intro-title {
-  animation-delay: 100ms;
+.hero-ken-burns-active {
+  animation: heroKenBurns 7s cubic-bezier(0.24, 0.55, 0.35, 1) forwards;
 }
 
 .hero-intro-actions {
-  animation-delay: 220ms;
+  animation: heroIntroReveal 750ms var(--ease-snap) 460ms both;
 }
 
-/* Homepage reveal motion replays whenever elements re-enter the viewport. */
-html.home-motion-ready [data-home-reveal] {
+.hero-title-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
+}
+
+.hero-title-line {
+  display: block;
+  animation: heroLineReveal 950ms var(--ease-editorial) 80ms both;
+}
+
+.hero-title-line-delayed {
+  animation-delay: 200ms;
+}
+
+@keyframes publicRouteEnter {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes publicTitleReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0.72em, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.public-route-shell {
+  animation: publicRouteEnter 340ms var(--ease-interactive) both;
+}
+
+.public-route-shell h1,
+.public-route-shell h2 {
+  text-wrap: balance;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+
+.public-route-shell p {
+  text-wrap: pretty;
+}
+
+.public-route-inner main h1 {
+  animation: publicTitleReveal 950ms var(--ease-editorial) 80ms both;
+}
+
+.faq-hero-display {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 82% 32%, rgb(201 173 118 / 0.14), transparent 23rem),
+    linear-gradient(135deg, #fffcf3 0%, #f6f3eb 100%);
+}
+
+.faq-hero-watermark {
+  color: rgb(76 85 52 / 0.065);
+  letter-spacing: -0.055em;
+  user-select: none;
+  animation: faqHeroWatermark 1100ms var(--ease-editorial) 160ms both;
+}
+
+@keyframes faqHeroWatermark {
+  from { opacity: 0; transform: translate3d(0, 28px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* IntersectionObserver-driven editorial reveals (sandez.ph motion language).
+   Only elements explicitly marked [data-motion-pending="true"] are pre-hidden,
+   and we avoid 100% clip-path insets so IntersectionObserver always sees real geometry. */
+[data-motion="title"][data-motion-pending="true"],
+.public-route-inner main h2[data-motion-pending="true"] {
   opacity: 0;
-  transition-duration: 720ms;
-  transition-delay: var(--home-reveal-delay, 0ms);
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, translate, scale;
+  transform: translate3d(0, 22px, 0);
 }
 
-html.home-motion-ready [data-home-reveal="text"] {
-  translate: 0 18px;
-  transition-property: opacity, translate;
+.public-route-shell [data-motion="title"],
+.public-route-inner main h2 {
+  transition:
+    opacity 950ms var(--ease-editorial) var(--motion-delay, 0ms),
+    transform 950ms var(--ease-editorial) var(--motion-delay, 0ms);
 }
 
-html.home-motion-ready [data-home-reveal="card"] {
-  translate: 0 22px;
-  scale: 0.992;
-  transition-property: opacity, translate, scale, transform, box-shadow;
-  transition-duration: 760ms;
+[data-motion="text"][data-motion-pending="true"] {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
 }
 
-html.home-motion-ready [data-home-reveal="image"] {
-  scale: 0.985;
-  transition-property: opacity, scale, transform;
-  transition-duration: 800ms;
+.public-route-shell [data-motion="text"] {
+  transition:
+    opacity 750ms var(--ease-snap) var(--motion-delay, 0ms),
+    transform 750ms var(--ease-snap) var(--motion-delay, 0ms);
 }
 
-html.home-motion-ready [data-home-reveal].is-revealed {
+[data-motion="rule"][data-motion-pending="true"] {
+  opacity: 0;
+  transform: scaleX(0);
+}
+
+.public-route-shell [data-motion="rule"] {
+  transform-origin: left center;
+  transition:
+    opacity 800ms var(--ease-snap) var(--motion-delay, 0ms),
+    transform 800ms var(--ease-snap) var(--motion-delay, 0ms);
+}
+
+.public-route-shell [data-motion="rule"].mx-auto {
+  transform-origin: center center;
+}
+
+[data-motion="image"][data-motion-pending="true"],
+.public-route-inner main figure[data-motion-pending="true"] {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0) scale(0.985);
+}
+
+.public-route-shell [data-motion="image"],
+.public-route-inner main figure {
+  transition:
+    opacity 950ms var(--ease-editorial) var(--motion-delay, 0ms),
+    transform 950ms var(--ease-editorial) var(--motion-delay, 0ms);
+}
+
+[data-motion="card"][data-motion-pending="true"],
+.public-route-inner main article[data-motion-pending="true"] {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0);
+}
+
+.public-route-shell [data-motion="card"],
+.public-route-inner main article {
+  transition:
+    opacity 820ms var(--ease-editorial) var(--motion-delay, 0ms),
+    transform 820ms var(--ease-editorial) var(--motion-delay, 0ms),
+    box-shadow 450ms var(--ease-interactive),
+    border-color 400ms ease;
+}
+
+.doctor-expertise-chip[data-motion-pending="true"] {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.96);
+}
+
+.doctor-expertise-chip {
+  transition:
+    opacity 600ms var(--ease-snap) var(--motion-delay, 0ms),
+    transform 600ms var(--ease-snap) var(--motion-delay, 0ms);
+}
+
+.doctor-expertise-chip:nth-child(2n) { --motion-delay: 50ms; }
+.doctor-expertise-chip:nth-child(3n) { --motion-delay: 100ms; }
+
+[data-motion-visible="true"] {
   opacity: 1;
-  translate: 0 0;
-  scale: 1;
-  will-change: auto;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Magnetic button physics (active follow vs smooth snap-back). */
+.is-magnetic-active {
+  transition: transform 220ms var(--ease-interactive) !important;
+  will-change: transform;
+}
+
+.is-magnetic-resting {
+  transition:
+    transform 550ms var(--ease-snap),
+    background-color 300ms ease,
+    border-color 300ms ease,
+    color 300ms ease,
+    box-shadow 300ms ease !important;
+}
+
+.faq-answer-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 380ms var(--ease-interactive),
+    opacity 300ms ease 60ms;
+}
+
+.faq-answer-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.faq-answer-grid > div {
+  overflow: hidden;
+}
+
+.mobile-navigation-dialog[open] {
+  animation: mobileMenuEnter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mobile-navigation-dialog[open]::backdrop {
+  animation: mobileBackdropEnter 260ms ease-out both;
+}
+
+@keyframes mobileMenuEnter {
+  from { opacity: 0; translate: 36px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes mobileBackdropEnter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.booking-step-enter {
+  animation: bookingStepEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bookingStepEnter {
+  from { opacity: 0; translate: 0 12px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-motion="card"]:hover {
+    transform: translate3d(0, -4px, 0);
+  }
 }
 
 /* A consistent rhythm for the homepage sections. */
@@ -225,11 +427,11 @@ html.home-motion-ready [data-home-reveal].is-revealed {
 }
 
 .luxury-image {
-  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 1100ms var(--ease-snap);
 }
 
 .group:hover .luxury-image {
-  transform: scale(1.035);
+  transform: scale(1.04);
 }
 
 .luxury-button {
@@ -275,10 +477,15 @@ a:focus-visible, button:focus-visible {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-home-reveal] {
+  .public-route-shell,
+  .public-route-shell *,
+  .doctor-expertise-chip {
     opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
     translate: none !important;
     scale: 1 !important;
+    animation: none !important;
   }
 
   *, *::before, *::after {

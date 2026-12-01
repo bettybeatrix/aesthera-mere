@@ -304,9 +304,11 @@ export function PromoModal({
 // ---------------------------------------------------------------------------
 function PromoCardItem({
   card,
+  index,
   onClick,
 }: {
   card: PromoCard;
+  index: number;
   onClick: () => void;
 }) {
   const discountLabel =
@@ -319,9 +321,11 @@ function PromoCardItem({
   return (
     <button
       type="button"
+      data-motion="card"
+      data-motion-delay={String((index % 3) * 90)}
       onClick={onClick}
       aria-label={`View ${card.title} details`}
-      className="flex w-full flex-col overflow-hidden rounded-[20px] border border-[#80755F]/20 bg-white text-left shadow-[0_8px_24px_-20px_rgba(30,58,42,0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4C5534] focus-visible:ring-offset-2"
+      className="group flex w-full flex-col overflow-hidden rounded-[20px] border border-[#80755F]/20 bg-white text-left shadow-[0_8px_24px_-20px_rgba(30,58,42,0.28)] transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,0.7,0.28,1)] hover:-translate-y-1 hover:border-[#B39552]/40 hover:shadow-[0_20px_44px_-20px_rgba(30,58,42,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4C5534] focus-visible:ring-offset-2"
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#E7E1D7]">
         <Image
@@ -330,7 +334,7 @@ function PromoCardItem({
           fill
           quality={85}
           sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw"
-          className="object-cover object-center"
+          className="object-cover object-center transition-transform duration-[1100ms] ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:scale-[1.04]"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
         <span className="absolute left-4 top-4 rounded-full bg-[#4C5534] px-3 py-1.5 font-montserrat text-[10px] tracking-[0.06em] text-white">
@@ -376,7 +380,7 @@ function PromoCardItem({
           <span className="font-montserrat text-[11px] font-semibold text-[#4f6442]">
             View full details
           </span>
-          <ChevronRightIcon className="h-4 w-4 text-[#4f6442]" />
+          <ChevronRightIcon className="h-4 w-4 text-[#4f6442] transition-transform duration-300 ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:translate-x-1" />
         </div>
       </div>
     </button>
@@ -507,10 +511,11 @@ export default function PromosList({ promos, pricingTables }: PromosListProps) {
         {/* Cards Grid */}
         {filteredPromos.length > 0 ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {visiblePromos.map((card) => (
+            {visiblePromos.map((card, index) => (
               <PromoCardItem
                 key={card.id}
                 card={card}
+                index={index}
                 onClick={() => openModal(card)}
               />
             ))}
@@ -537,6 +542,7 @@ export default function PromosList({ promos, pricingTables }: PromosListProps) {
           <div className="mt-10 flex justify-center">
             <button
               type="button"
+              data-magnetic
               onClick={() => setShowAllPromos((current) => !current)}
               aria-expanded={showAllPromos}
               className="group inline-flex min-h-12 items-center justify-center gap-3 rounded-full border border-[#4C5534]/35 bg-transparent px-7 font-montserrat text-xs font-semibold text-[#4C5534] transition-colors hover:bg-[#4C5534] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#4C5534]"

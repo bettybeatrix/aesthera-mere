@@ -48,8 +48,7 @@ async function TreatmentsContent({
               <Link href="/" className="hover:text-[#4C5534]">Home</Link><span aria-hidden="true">/</span><span aria-current="page" className="text-[#4C5534]">Treatments</span>
             </nav>
             <div className="mt-10 max-w-[760px]">
-              <p className="font-montserrat text-[11px] font-semibold uppercase tracking-[0.22em] text-[#80755F]">The Aesthera Collection</p>
-              <h1 className="font-seasons mt-3 text-[clamp(3.5rem,7vw,6.5rem)] leading-[0.92] text-[#4C5534]">Explore Our Treatments</h1>
+              <h1 className="font-seasons text-[clamp(3.5rem,7vw,6.5rem)] leading-[0.92] text-[#4C5534]">Explore Our Treatments</h1>
               <p className="mt-6 font-montserrat text-sm leading-7 text-[#80755F] sm:text-base">Discover care thoughtfully curated for you. Choose a category, then explore its treatment collections.</p>
             </div>
           </div>
@@ -57,8 +56,7 @@ async function TreatmentsContent({
 
         <section className="mx-auto max-w-[1280px] px-6 py-12 md:px-10 md:py-16" aria-labelledby="treatment-collections-heading">
           <div className="mb-9">
-            <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#80755F]">Filter by category</p>
-            <div className="mt-4 flex flex-wrap gap-2" aria-label="Treatment category filters">
+            <div className="flex flex-wrap gap-2" aria-label="Treatment category filters">
               <Link href="/treatments" scroll={false} aria-current={!activeCategory ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-full border px-5 font-montserrat text-xs font-semibold transition-colors ${!activeCategory ? "border-[#4C5534] bg-[#4C5534] text-white" : "border-[#80755F]/30 text-[#4C5534] hover:border-[#4C5534]"}`}>All Treatments</Link>
               {treatmentCategories.map((category) => {
                 const active = activeCategory?.slug === category.slug;

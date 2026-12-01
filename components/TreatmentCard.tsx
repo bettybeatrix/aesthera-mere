@@ -11,13 +11,13 @@ export default function TreatmentCard({
   href: string;
 }) {
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-[#80755F]/20 bg-white shadow-[0_12px_32px_rgba(76,85,52,0.06)] transition-transform duration-300 hover:-translate-y-1">
+    <article data-motion="card" className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-[#80755F]/20 bg-white shadow-[0_12px_32px_rgba(76,85,52,0.06)] transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,0.7,0.28,1)] hover:-translate-y-1 hover:border-[#B39552]/35 hover:shadow-[0_20px_44px_rgba(76,85,52,0.13)]">
       <div className="relative aspect-[4/3] overflow-hidden bg-[#80755F]/10">
         {treatment.imageAvailable === false ? (
           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-[#FFFCF3] to-[#4F6442]/15" />
         ) : (
           <>
-            <Image src={treatment.image} alt={treatment.name} fill quality={90} sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw" className="object-cover transition-transform duration-700 ease-out group-hover:scale-105" />
+            <Image src={treatment.image} alt={treatment.name} fill quality={90} sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw" className="object-cover transition-transform duration-[1100ms] ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:scale-[1.045]" />
             <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#4C5534]/20 to-transparent" />
           </>
         )}
@@ -33,8 +33,8 @@ export default function TreatmentCard({
             <p className="mt-1 font-montserrat text-sm font-semibold text-[#4C5534]">{treatment.price}</p>
             {treatment.packagePrice && <p className="mt-2 font-montserrat text-[11px] font-semibold uppercase tracking-[0.1em] text-[#80755F]">Package available</p>}
           </div>
-          <Link href={href} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#4C5534] px-5 font-montserrat text-xs font-semibold text-white transition-colors hover:bg-[#4F6442]">
-            View Details <ChevronRightIcon className="h-4 w-4" />
+          <Link href={href} data-magnetic className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#4C5534] px-5 font-montserrat text-xs font-semibold text-white transition-colors hover:bg-[#4F6442]">
+            View Details <ChevronRightIcon className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
           </Link>
         </div>
       </div>

@@ -65,17 +65,19 @@ export default function Testimonials() {
 
         {/* SECTION HEADING */}
         <div className="mb-5 text-center">
-          <div className="mb-3 flex items-center justify-center gap-3">
-            <span className="h-px w-8 bg-[#B5AD80]" />
+          <div data-motion="text" className="mb-3 flex items-center justify-center gap-3">
+            <span data-motion="rule" className="h-px w-8 bg-[#B5AD80]" />
 
             <span className="font-montserrat text-[10px] font-medium uppercase tracking-[0.22em] text-[#80755F]">
               Words From Our Clients
             </span>
 
-            <span className="h-px w-8 bg-[#B5AD80]" />
+            <span data-motion="rule" className="h-px w-8 bg-[#B5AD80]" />
           </div>
 
           <h2
+            data-motion="title"
+            data-motion-delay="80"
             className="text-[36px] leading-tight text-[#4C5534] md:text-[48px]"
             style={{
               fontFamily: "'The Seasons', Georgia, serif",
@@ -86,7 +88,7 @@ export default function Testimonials() {
         </div>
 
         {/* FEATURED TESTIMONIAL */}
-        <div className="relative mx-auto max-w-[1050px] overflow-hidden rounded-[18px] px-6 py-7 text-center text-[#FFFCF3] shadow-[0_12px_28px_rgba(52,65,44,0.12)] md:px-12 md:py-9" style={{ backgroundImage: "linear-gradient(135deg, #B5AD80 0%, #89956C 25%, #4F6442 55%, #34412C 100%)" }}>
+        <div data-motion="card" data-motion-delay="140" className="relative mx-auto max-w-[1050px] overflow-hidden rounded-[18px] px-6 py-7 text-center text-[#FFFCF3] shadow-[0_12px_28px_rgba(52,65,44,0.12)] md:px-12 md:py-9" style={{ backgroundImage: "linear-gradient(135deg, #B5AD80 0%, #89956C 25%, #4F6442 55%, #34412C 100%)" }}>
 
           {/* Decorative quotation mark */}
           <span
@@ -169,6 +171,8 @@ export default function Testimonials() {
             {Array.from({ length: Math.min(2, supportingTestimonials.length) }, (_, cardIndex) => (
               <article
                 key={cardIndex}
+                data-motion="card"
+                data-motion-delay={String(180 + cardIndex * 100)}
                 className="grid min-h-[135px] overflow-hidden rounded-[16px] border border-[#80755F]/15 bg-white p-5 transition-shadow duration-300 hover:shadow-[0_8px_24px_rgba(76,85,52,0.06)]"
                 aria-live="polite"
                 aria-atomic="true"
