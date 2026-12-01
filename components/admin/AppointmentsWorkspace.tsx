@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent, type SVGProps } from "rea
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import AppointmentEditor from "@/components/admin/AppointmentEditor";
 import { APPOINTMENTS_STORAGE_KEY, linkPatientBookings } from "@/components/admin/patientLinks";
+import { recordAdminAuditEntries, type NewAdminAuditEntry } from "@/lib/admin-audit";
 
 type AppointmentStatus = "Pending" | "Confirmed" | "Completed" | "Cancelled";
 type Appointment = {
@@ -35,6 +36,10 @@ function initials(name: string) { return name.trim().split(/\s+/).slice(0, 2).ma
 function timeLabel(value: string) { const [hour, minute] = value.split(":").map(Number); return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour >= 12 ? "PM" : "AM"}`; }
 function displayDate(value: string) { return new Date(`${value}T00:00:00+08:00`).toLocaleDateString("en-PH", { weekday: "long", month: "long", day: "numeric", year: "numeric" }); }
 function addDays(value: string, amount: number) { const date = new Date(`${value}T12:00:00+08:00`); date.setDate(date.getDate() + amount); return manilaDateKey(date); }
+function auditFailure(events: NewAdminAuditEntry[]) {
+  try { recordAdminAuditEntries(events); return ""; }
+  catch (error) { return ` Audit history could not be updated: ${error instanceof Error ? error.message : "unknown storage error"}`; }
+}
 function normalizeAppointment(item: Partial<Appointment> & { patient?: string }): Appointment {
   const time = /^\d{2}:\d{2}$/.test(item.time ?? "") ? item.time! : "09:00";
   return {
@@ -98,6 +103,19 @@ export default function AppointmentsWorkspace() {
   const confirmedCount = dayAppointments.filter((item) => item.status === "Confirmed").length;
   const openSlots = Math.max(0, 14 - dayAppointments.filter((item) => item.status !== "Cancelled").length);
 
+  function viewAppointment(id: string) {
+    const appointment = appointments.find((item) => item.id === id);
+    if (!appointment) return;
+    const auditWarning = auditFailure([{
+      action: "Viewed booking",
+      category: "Appointments",
+      recordId: appointment.id,
+      summary: `Opened appointment details for ${appointment.client}.`,
+    }]);
+    if (auditWarning) setNotice(auditWarning.trim());
+    setSelectedId(id);
+  }
+
   function saveAppointment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -108,22 +126,58 @@ export default function AppointmentsWorkspace() {
       type: String(data.get("type")) as Appointment["type"], doctor: String(data.get("doctor")), status: editingAppointment?.status ?? "Pending",
       source: String(data.get("source")), phone: String(data.get("phone")).trim(), email: String(data.get("email")).trim(), note: String(data.get("note")).trim(),
     };
+    const changedBookingFields = editingAppointment
+      ? (["date", "time", "treatment", "type", "doctor", "source"] as const).filter((field) => editingAppointment[field] !== next[field])
+      : [];
+    const changedPatientFields = editingAppointment
+      ? (["client", "phone", "email", "note"] as const).filter((field) => editingAppointment[field] !== next[field])
+      : [];
+    const auditEvents: NewAdminAuditEntry[] = [{
+      action: editingAppointment ? "Updated booking" : "Created booking",
+      category: "Appointments",
+      recordId: id,
+      summary: editingAppointment
+        ? `Changed booking fields: ${changedBookingFields.join(", ") || "none"}.`
+        : `Created a booking for ${next.client}.`,
+    }];
+    if (editingAppointment && changedPatientFields.length) {
+      auditEvents.push({
+        action: "Changed patient data",
+        category: "Patient records",
+        recordId: editingAppointment.patientId ?? `PAT-${id.replace(/^APT-/, "")}`,
+        summary: `Updated patient fields: ${changedPatientFields.join(", ")}.`,
+      });
+    }
+    const auditWarning = auditFailure(auditEvents);
     setAppointments((current) => linkPatientBookings(editingAppointment ? current.map((item) => item.id === id ? { ...next, patientId: item.patientId } : item) : [...current, next]));
     setSelectedDate(next.date); setSelectedId(id); setEditor(null);
-    setNotice(editingAppointment ? `${next.client}’s appointment was updated.` : `${next.client} was added to the schedule.`);
+    setNotice(`${editingAppointment ? `${next.client}’s appointment was updated.` : `${next.client} was added to the schedule.`}${auditWarning}`);
   }
 
   function updateStatus(nextStatus: AppointmentStatus) {
     if (!selectedAppointment) return;
+    if (selectedAppointment.status === nextStatus) return;
+    const auditWarning = auditFailure([{
+      action: "Changed booking status",
+      category: "Appointments",
+      recordId: selectedAppointment.id,
+      summary: `Changed status from ${selectedAppointment.status} to ${nextStatus}.`,
+    }]);
     setAppointments((current) => current.map((item) => item.id === selectedAppointment.id ? { ...item, status: nextStatus } : item));
-    setNotice(`${selectedAppointment.client} is now ${nextStatus.toLowerCase()}.`);
+    setNotice(`${selectedAppointment.client} is now ${nextStatus.toLowerCase()}.${auditWarning}`);
   }
 
   function deleteAppointment() {
     if (!selectedAppointment || !window.confirm(`Permanently remove ${selectedAppointment.client} from the schedule?`)) return;
+    const auditWarning = auditFailure([{
+      action: "Deleted booking",
+      category: "Appointments",
+      recordId: selectedAppointment.id,
+      summary: `Removed the booking for ${selectedAppointment.client}.`,
+    }]);
     setAppointments((current) => current.filter((item) => item.id !== selectedAppointment.id));
     setSelectedId("");
-    setNotice(`${selectedAppointment.client} was removed.`);
+    setNotice(`${selectedAppointment.client} was removed.${auditWarning}`);
   }
 
   return (
@@ -134,7 +188,7 @@ export default function AppointmentsWorkspace() {
 
       <section className="mt-5 rounded-[24px] border border-[#334b39]/10 bg-white/75 shadow-[0_14px_38px_-30px_rgba(35,54,40,0.45)]">
         <div className="flex flex-col gap-4 border-b border-[#334b39]/8 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between"><div className="inline-flex w-fit rounded-full bg-[#eef0ea] p-1" role="group" aria-label="Appointment view">{(["list", "calendar"] as const).map((item) => <button key={item} type="button" onClick={() => setView(item)} aria-pressed={view === item} className={`inline-flex min-h-9 items-center gap-2 rounded-full px-4 font-montserrat text-[9px] font-bold uppercase tracking-[0.1em] ${view === item ? "bg-white text-[#3f5844] shadow-sm" : "text-[#7e857e]"}`}>{item}</button>)}</div><div className="flex items-center justify-between gap-2 sm:justify-start"><CircleButton label="Previous day" onClick={() => setSelectedDate((date) => addDays(date, -1))} left /><div className="min-w-[220px] text-center"><p className="font-montserrat text-[10px] font-semibold text-[#3e4c42]">{displayDate(selectedDate)}</p><button type="button" onClick={() => setSelectedDate(todayKey)} className="mt-0.5 font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#708273]">{selectedDate === todayKey ? "Today" : "Return to today"} · {dayAppointments.length} bookings</button></div><CircleButton label="Next day" onClick={() => setSelectedDate((date) => addDays(date, 1))} /></div></div>
-        <div className="grid min-h-[650px] xl:grid-cols-[minmax(0,1fr)_340px]"><div className="min-w-0 border-[#334b39]/8 xl:border-r"><div className="grid gap-3 border-b border-[#334b39]/8 p-4 sm:grid-cols-[minmax(0,1fr)_190px] sm:p-5"><label className="flex min-h-10 items-center gap-3 rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3 text-[#778078]"><Icon className="h-4 w-4 shrink-0"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></Icon><span className="sr-only">Search appointments</span><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder="Search patient, treatment, doctor…" className="w-full bg-transparent font-montserrat text-[10px] text-[#354239] outline-none" /></label><label className="flex min-h-10 items-center gap-2 rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3"><span className="sr-only">Filter by status</span><select value={status} onChange={(event) => setStatus(event.target.value as "All" | AppointmentStatus)} className="w-full bg-transparent font-montserrat text-[10px] font-medium text-[#536057] outline-none">{["All", "Pending", "Confirmed", "Completed", "Cancelled"].map((item) => <option key={item}>{item}</option>)}</select></label></div>{view === "list" ? <AppointmentList appointments={filteredAppointments} selectedId={selectedAppointment?.id ?? ""} onSelect={setSelectedId} /> : <CalendarPreview appointments={filteredAppointments} onSelect={setSelectedId} />}</div><AppointmentDetails appointment={selectedAppointment} onConfirm={() => updateStatus("Confirmed")} onComplete={() => updateStatus("Completed")} onReschedule={() => selectedAppointment && setEditor(selectedAppointment.id)} onCancel={() => updateStatus("Cancelled")} onDelete={deleteAppointment} /></div>
+        <div className="grid min-h-[650px] xl:grid-cols-[minmax(0,1fr)_340px]"><div className="min-w-0 border-[#334b39]/8 xl:border-r"><div className="grid gap-3 border-b border-[#334b39]/8 p-4 sm:grid-cols-[minmax(0,1fr)_190px] sm:p-5"><label className="flex min-h-10 items-center gap-3 rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3 text-[#778078]"><Icon className="h-4 w-4 shrink-0"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></Icon><span className="sr-only">Search appointments</span><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder="Search patient, treatment, doctor…" className="w-full bg-transparent font-montserrat text-[10px] text-[#354239] outline-none" /></label><label className="flex min-h-10 items-center gap-2 rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3"><span className="sr-only">Filter by status</span><select value={status} onChange={(event) => setStatus(event.target.value as "All" | AppointmentStatus)} className="w-full bg-transparent font-montserrat text-[10px] font-medium text-[#536057] outline-none">{["All", "Pending", "Confirmed", "Completed", "Cancelled"].map((item) => <option key={item}>{item}</option>)}</select></label></div>{view === "list" ? <AppointmentList appointments={filteredAppointments} selectedId={selectedAppointment?.id ?? ""} onSelect={viewAppointment} /> : <CalendarPreview appointments={filteredAppointments} onSelect={viewAppointment} />}</div><AppointmentDetails appointment={selectedAppointment} onConfirm={() => updateStatus("Confirmed")} onComplete={() => updateStatus("Completed")} onReschedule={() => selectedAppointment && setEditor(selectedAppointment.id)} onCancel={() => updateStatus("Cancelled")} onDelete={deleteAppointment} /></div>
       </section>
     </div>
 

@@ -5,6 +5,7 @@ import { ChevronRightIcon } from "@/components/Icons";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode, type SVGProps } from "react";
 import AppointmentEditor from "@/components/admin/AppointmentEditor";
 import { APPOINTMENTS_STORAGE_KEY, linkPatientBookings } from "@/components/admin/patientLinks";
+import { recordAdminAuditEntries, type NewAdminAuditEntry } from "@/lib/admin-audit";
 
 type Status = "Pending" | "Confirmed" | "Completed";
 type Appointment = { id: string; patientId?: string; date?: string; time: string; client: string; treatment: string; doctor: string; status: Status; [key: string]: unknown };
@@ -38,6 +39,11 @@ function displayTime(value: string) {
 
 function manilaDateKey() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+}
+
+function auditFailure(events: NewAdminAuditEntry[]) {
+  try { recordAdminAuditEntries(events); return ""; }
+  catch (error) { return ` Audit history could not be updated: ${error instanceof Error ? error.message : "unknown storage error"}`; }
 }
 
 export default function OverviewWorkspace({ treatmentCount, categoryCount, resultCount, promos, promoCount }: Props) {
@@ -96,23 +102,55 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
       source: String(data.get("source") ?? "Walk-in"), phone: String(data.get("phone") ?? "").trim(),
       email: String(data.get("email") ?? "").trim(), note: String(data.get("note") ?? "").trim(), status: "Pending",
     };
+    const auditWarning = auditFailure([{
+      action: "Created booking",
+      category: "Appointments",
+      recordId: next.id,
+      summary: `Created a booking for ${client}.`,
+    }]);
     setAppointments((current) => linkPatientBookings([...current, next]));
     setFormOpen(false);
     setSelectedId(next.id);
-    setNotice(`${client} was added to the schedule.`);
+    setNotice(`${client} was added to the schedule.${auditWarning}`);
   }
 
   function updateStatus(status: Status) {
     if (!selected) return;
+    if (selected.status === status) return;
+    const auditWarning = auditFailure([{
+      action: "Changed booking status",
+      category: "Appointments",
+      recordId: selected.id,
+      summary: `Changed status from ${selected.status} to ${status}.`,
+    }]);
     setAppointments((current) => current.map((item) => item.id === selected.id ? { ...item, status } : item));
-    setNotice(`${selected.client} is now ${status.toLowerCase()}.`);
+    setNotice(`${selected.client} is now ${status.toLowerCase()}.${auditWarning}`);
   }
 
   function removeSelected() {
     if (!selected) return;
+    const auditWarning = auditFailure([{
+      action: "Deleted booking",
+      category: "Appointments",
+      recordId: selected.id,
+      summary: `Removed the booking for ${selected.client}.`,
+    }]);
     setAppointments((current) => current.filter((item) => item.id !== selected.id));
     setSelectedId(null);
-    setNotice(`${selected.client} was removed from the schedule.`);
+    setNotice(`${selected.client} was removed from the schedule.${auditWarning}`);
+  }
+
+  function viewAppointment(id: string) {
+    const appointment = appointments.find((item) => item.id === id);
+    if (!appointment) return;
+    const auditWarning = auditFailure([{
+      action: "Viewed booking",
+      category: "Appointments",
+      recordId: appointment.id,
+      summary: `Opened appointment details for ${appointment.client}.`,
+    }]);
+    if (auditWarning) setNotice(auditWarning.trim());
+    setSelectedId(id);
   }
 
   const metrics = [
@@ -138,7 +176,7 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
           <section id="appointments" className="overflow-hidden rounded-[24px] border border-[#334b39]/10 bg-white/80 shadow-[0_12px_35px_-28px_rgba(35,54,40,0.45)]">
             <div className="flex items-center justify-between border-b border-[#334b39]/8 px-5 py-5 sm:px-6"><div><h2 className="font-seasons text-[25px] leading-none text-[#2e4433]">Today’s appointments</h2><p className="mt-2 font-montserrat text-[9px] uppercase tracking-[0.13em] text-[#8a9089]">{currentAppointments.length} bookings · {pendingCount} need attention</p></div><Link href="/admin/appointments" className="hidden items-center gap-2 font-montserrat text-[9px] font-bold uppercase tracking-[0.12em] text-[#526b56] sm:inline-flex">Manage schedule <ChevronRightIcon className="h-3.5 w-3.5" /></Link></div>
             <div className="divide-y divide-[#334b39]/7">
-              {sortedAppointments.map((appointment) => { const formatted = displayTime(appointment.time); return <button key={appointment.id} type="button" onClick={() => setSelectedId(appointment.id)} className="grid w-full grid-cols-[50px_1fr_auto] items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-[#f8f7f2] focus-visible:bg-[#eef2eb] sm:grid-cols-[62px_1.1fr_1.4fr_0.7fr_auto] sm:gap-4 sm:px-6"><div><p className="font-montserrat text-[11px] font-bold text-[#344b38]">{formatted.time}</p><p className="mt-0.5 font-montserrat text-[8px] font-semibold uppercase tracking-[0.12em] text-[#92978f]">{formatted.period}</p></div><div className="flex min-w-0 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#dde8dc] font-montserrat text-[9px] font-bold text-[#426047]">{initials(appointment.client)}</span><div className="min-w-0"><p className="truncate font-montserrat text-[11px] font-semibold text-[#39473d]">{appointment.client}</p><p className="mt-1 truncate font-montserrat text-[9px] text-[#92978f] sm:hidden">{appointment.treatment}</p></div></div><p className="hidden truncate font-montserrat text-[10px] font-medium text-[#59625b] sm:block">{appointment.treatment}</p><p className="hidden font-montserrat text-[9px] text-[#838982] sm:block">{appointment.doctor}</p><StatusBadge status={appointment.status} /></button>; })}
+              {sortedAppointments.map((appointment) => { const formatted = displayTime(appointment.time); return <button key={appointment.id} type="button" onClick={() => viewAppointment(appointment.id)} className="grid w-full grid-cols-[50px_1fr_auto] items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-[#f8f7f2] focus-visible:bg-[#eef2eb] sm:grid-cols-[62px_1.1fr_1.4fr_0.7fr_auto] sm:gap-4 sm:px-6"><div><p className="font-montserrat text-[11px] font-bold text-[#344b38]">{formatted.time}</p><p className="mt-0.5 font-montserrat text-[8px] font-semibold uppercase tracking-[0.12em] text-[#92978f]">{formatted.period}</p></div><div className="flex min-w-0 items-center gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#dde8dc] font-montserrat text-[9px] font-bold text-[#426047]">{initials(appointment.client)}</span><div className="min-w-0"><p className="truncate font-montserrat text-[11px] font-semibold text-[#39473d]">{appointment.client}</p><p className="mt-1 truncate font-montserrat text-[9px] text-[#92978f] sm:hidden">{appointment.treatment}</p></div></div><p className="hidden truncate font-montserrat text-[10px] font-medium text-[#59625b] sm:block">{appointment.treatment}</p><p className="hidden font-montserrat text-[9px] text-[#838982] sm:block">{appointment.doctor}</p><StatusBadge status={appointment.status} /></button>; })}
             </div>
             <Link href="/admin/appointments" className="flex min-h-12 items-center justify-center border-t border-[#334b39]/8 font-montserrat text-[9px] font-bold uppercase tracking-[0.12em] text-[#526b56] hover:bg-[#f7f6f1]">Manage all appointments</Link>
           </section>

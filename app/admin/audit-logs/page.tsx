@@ -3,7 +3,7 @@ import AuditLogsWorkspace from "@/components/admin/AuditLogsWorkspace";
 
 export const metadata: Metadata = {
   title: "Audit Logs | Aesthera Mère Admin",
-  description: "Sample administrative activity for Aesthera Mère.",
+  description: "Browser-local administrative activity for Aesthera Mère.",
 };
 
 export default function AuditLogsPage() {

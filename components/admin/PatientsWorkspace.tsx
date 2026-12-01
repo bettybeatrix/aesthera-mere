@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type SVGProps } from "react";
 import AdminSelect from "@/components/admin/AdminSelect";
 import { APPOINTMENTS_STORAGE_KEY, linkPatientBookings, type PatientLinkedBooking } from "@/components/admin/patientLinks";
+import { recordAdminAuditEntries } from "@/lib/admin-audit";
 
 type IconProps = SVGProps<SVGSVGElement>;
 type Patient = {
@@ -130,6 +131,7 @@ export default function PatientsWorkspace() {
   const [status, setStatus] = useState("All patients");
   const [selectedId, setSelectedId] = useState(initialPatients[0].id);
   const [tab, setTab] = useState<"overview" | "history" | "documents">("overview");
+  const [auditWarning, setAuditWarning] = useState("");
   useEffect(() => {
     const load = () => {
       try {
@@ -141,7 +143,22 @@ export default function PatientsWorkspace() {
       } catch { setBookings([]); }
     };
     queueMicrotask(load);
-    const selectFromHash = () => { const id = decodeURIComponent(window.location.hash.slice(1)); if (id.startsWith("PAT-")) setSelectedId(id); };
+    const selectFromHash = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      if (!id.startsWith("PAT-")) return;
+      setSelectedId(id);
+      try {
+        recordAdminAuditEntries([{
+          action: "Viewed patient record",
+          category: "Patient records",
+          recordId: id,
+          summary: "Opened a patient record from an appointment link.",
+        }]);
+        setAuditWarning("");
+      } catch (error) {
+        setAuditWarning(error instanceof Error ? error.message : "The patient view could not be recorded in the audit log.");
+      }
+    };
     queueMicrotask(selectFromHash);
     window.addEventListener("storage", load);
     window.addEventListener("hashchange", selectFromHash);
@@ -156,6 +173,19 @@ export default function PatientsWorkspace() {
     );
   }, [patients, query, status]);
   const selected = visible.find((patient) => patient.id === selectedId) ?? visible[0] ?? null;
+  function viewPatient(patient: Patient) {
+    try {
+      recordAdminAuditEntries([{
+        action: "Viewed patient record",
+        category: "Patient records",
+        recordId: patient.id,
+        summary: `Opened ${patient.name}’s patient record.`,
+      }]);
+      setAuditWarning("");
+    } catch (error) {
+      setAuditWarning(error instanceof Error ? error.message : "The patient view could not be recorded in the audit log.");
+    }
+  }
   const selectedBookings = selected ? bookings.filter((booking) => booking.patientId === selected.id).sort((a, b) => `${b.date ?? ""} ${b.time ?? ""}`.localeCompare(`${a.date ?? ""} ${a.time ?? ""}`)) : [];
   const selectedVisits: Visit[] = selected ? [
     ...(initialVisits[selected.id] ?? []),
@@ -175,6 +205,7 @@ export default function PatientsWorkspace() {
             <h1 className="font-seasons mt-3 text-[clamp(2.4rem,4vw,3.7rem)] leading-none text-[#2e4433]">Patients</h1>
           </div>
         </header>
+        {auditWarning && <p role="alert" className="mt-4 rounded-xl border border-[#9a4d42]/20 bg-[#f7e9e5] px-4 py-3 font-montserrat text-[10px] text-[#8d4a40]">{auditWarning}</p>}
 
         <section aria-label="Patient summary" className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[[patientsThisMonth, "Patients this month"], [patients.length, "Patient records"], [patients.filter((patient) => patient.status === "Active").length, "Active patients"], [bookings.filter((booking) => booking.status === "Pending").length, "Follow-up needed"]].map(([value, label], index) => <article key={label} className={`rounded-2xl border p-4 sm:p-5 ${index === 3 ? "border-[#b89a6d]/20 bg-[#eee4d3]" : "border-[#334b39]/10 bg-white/70"}`}><p className="font-seasons text-2xl text-[#334b38] sm:text-3xl">{value}</p><p className="mt-2 font-montserrat text-[9px] font-semibold sm:text-[10px]">{label}</p></article>)}
@@ -189,7 +220,7 @@ export default function PatientsWorkspace() {
               </div>
               <div className="hidden grid-cols-[1.3fr_1fr_1fr_90px] border-b border-[#334b39]/8 bg-[#faf9f5] px-5 py-3 font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#8c918c] md:grid"><span>Patient</span><span>Latest appointment</span><span>Last visit</span><span>Status</span></div>
               <div className="divide-y divide-[#334b39]/7">
-                {visible.map((patient) => <button key={patient.id} type="button" onClick={() => { setSelectedId(patient.id); setTab("overview"); }} className={`grid w-full gap-3 px-4 py-4 text-left transition-colors sm:px-5 md:grid-cols-[1.3fr_1fr_1fr_90px] md:items-center ${selected?.id === patient.id ? "bg-[#eef2eb]" : "hover:bg-[#faf9f5]"}`}><span className="flex min-w-0 items-center gap-3"><i className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e3e9df] font-montserrat text-[9px] font-bold not-italic text-[#526b56]">{patient.initials}</i><span className="min-w-0"><b className="block truncate font-montserrat text-[10px] text-[#39473d]">{patient.name}</b><small className="mt-1 block font-montserrat text-[8px] text-[#92978f]">{patient.id} · {patient.visits} {patient.visits === 1 ? "visit" : "visits"}</small></span></span><span className="font-montserrat text-[9px] text-[#59625b]">{patient.treatment}<small className="mt-1 block text-[8px] text-[#92978f]">{patient.doctor}</small></span><span className="font-montserrat text-[9px] text-[#59625b]">{patient.lastVisit}</span><span><i className={`rounded-full px-2.5 py-1.5 font-montserrat text-[8px] font-bold uppercase not-italic ${statusClass[patient.status]}`}>{patient.status}</i></span></button>)}
+                {visible.map((patient) => <button key={patient.id} type="button" onClick={() => { viewPatient(patient); setSelectedId(patient.id); setTab("overview"); }} className={`grid w-full gap-3 px-4 py-4 text-left transition-colors sm:px-5 md:grid-cols-[1.3fr_1fr_1fr_90px] md:items-center ${selected?.id === patient.id ? "bg-[#eef2eb]" : "hover:bg-[#faf9f5]"}`}><span className="flex min-w-0 items-center gap-3"><i className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e3e9df] font-montserrat text-[9px] font-bold not-italic text-[#526b56]">{patient.initials}</i><span className="min-w-0"><b className="block truncate font-montserrat text-[10px] text-[#39473d]">{patient.name}</b><small className="mt-1 block font-montserrat text-[8px] text-[#92978f]">{patient.id} · {patient.visits} {patient.visits === 1 ? "visit" : "visits"}</small></span></span><span className="font-montserrat text-[9px] text-[#59625b]">{patient.treatment}<small className="mt-1 block text-[8px] text-[#92978f]">{patient.doctor}</small></span><span className="font-montserrat text-[9px] text-[#59625b]">{patient.lastVisit}</span><span><i className={`rounded-full px-2.5 py-1.5 font-montserrat text-[8px] font-bold uppercase not-italic ${statusClass[patient.status]}`}>{patient.status}</i></span></button>)}
                 {!visible.length && <div className="grid min-h-[360px] place-items-center text-center"><div><p className="font-seasons text-2xl">No patients found</p><p className="mt-2 font-montserrat text-[10px] text-[#8a9089]">Try another search or status.</p></div></div>}
               </div>
             </div>

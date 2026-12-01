@@ -1,106 +1,92 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ADMIN_AUDIT_CHANGE_EVENT,
+  type AdminAuditEntry,
+  type AuditCategory,
+  readAdminAuditEntries,
+} from "@/lib/admin-audit";
 
-type AuditCategory = "Appointments" | "Patient records" | "Website content" | "Account access";
-type AuditEntry = {
-  timestamp: string;
-  actor: string;
-  role: string;
-  action: string;
-  target: string;
-  category: AuditCategory;
-  result: string;
-};
+type AuditFilter = "All activity" | AuditCategory;
 
-const sampleEntries: AuditEntry[] = [
-  {
-    timestamp: "Dec 1, 2026 · 9:42 AM",
-    actor: "Dr. Raine",
-    role: "Doctor",
-    action: "Updated appointment status",
-    target: "APT-2026-048 · Sofia Reyes",
-    category: "Appointments",
-    result: "Completed",
-  },
-  {
-    timestamp: "Nov 30, 2026 · 4:18 PM",
-    actor: "Clinic administrator",
-    role: "Administrator",
-    action: "Updated treatment details",
-    target: "Oxy Radiance Facial",
-    category: "Website content",
-    result: "Successful",
-  },
-  {
-    timestamp: "Nov 30, 2026 · 3:02 PM",
-    actor: "Dr. Dan",
-    role: "Doctor",
-    action: "Viewed patient record",
-    target: "PAT-1003 · Mika Santos",
-    category: "Patient records",
-    result: "Viewed",
-  },
-  {
-    timestamp: "Nov 30, 2026 · 11:24 AM",
-    actor: "Clinic administrator",
-    role: "Administrator",
-    action: "Published promotion",
-    target: "Holiday Glow Package",
-    category: "Website content",
-    result: "Successful",
-  },
-  {
-    timestamp: "Nov 29, 2026 · 5:47 PM",
-    actor: "Clinic administrator",
-    role: "Administrator",
-    action: "Signed in",
-    target: "Admin Studio",
-    category: "Account access",
-    result: "Successful",
-  },
-  {
-    timestamp: "Nov 29, 2026 · 10:16 AM",
-    actor: "Clinic administrator",
-    role: "Administrator",
-    action: "Updated appointment status",
-    target: "APT-2026-044 · Bianca Lim",
-    category: "Appointments",
-    result: "Confirmed",
-  },
+const sampleEntries: AdminAuditEntry[] = [
+  { id: "sample-1", timestamp: "2026-12-01T01:42:00.000Z", actor: "Clinic administrator (sample)", action: "Viewed booking", category: "Appointments", recordId: "APT-1024", summary: "Opened Sofia Reyes’s appointment details." },
+  { id: "sample-2", timestamp: "2026-12-01T01:38:00.000Z", actor: "Clinic administrator (sample)", action: "Changed booking status", category: "Appointments", recordId: "APT-1026", summary: "Changed status from Pending to Confirmed." },
+  { id: "sample-3", timestamp: "2026-11-30T08:02:00.000Z", actor: "Clinic administrator (sample)", action: "Viewed patient record", category: "Patient records", recordId: "PAT-1003", summary: "Opened Mika Santos’s patient record." },
+  { id: "sample-4", timestamp: "2026-11-30T07:50:00.000Z", actor: "Clinic administrator (sample)", action: "Changed patient data", category: "Patient records", recordId: "PAT-1002", summary: "Updated contact details while editing a booking." },
+  { id: "sample-5", timestamp: "2026-11-29T09:47:00.000Z", actor: "Clinic administrator (sample)", action: "Viewed booking", category: "Appointments", recordId: "APT-1025", summary: "Opened Bianca Lim’s appointment details." },
+  { id: "sample-6", timestamp: "2026-11-29T05:30:00.000Z", actor: "Clinic administrator (sample)", action: "Opened email composer", category: "Messages", recordId: "PAT-1003", summary: "Prepared a manual email; delivery was not confirmed." },
 ];
 
-const categories: Array<"All activity" | AuditCategory> = [
-  "All activity",
-  "Appointments",
-  "Patient records",
-  "Website content",
-  "Account access",
-];
+const filters: AuditFilter[] = ["All activity", "Appointments", "Patient records", "Messages"];
+
+function formatTimestamp(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Invalid timestamp";
+  return date.toLocaleString("en-PH", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message : "The audit log could not be read.";
+}
 
 export default function AuditLogsWorkspace() {
+  const [entries, setEntries] = useState<AdminAuditEntry[]>([]);
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<(typeof categories)[number]>("All activity");
+  const [filter, setFilter] = useState<AuditFilter>("All activity");
+  const [storageError, setStorageError] = useState("");
+  const [loaded, setLoaded] = useState(false);
 
+  useEffect(() => {
+    function refresh() {
+      try {
+        setEntries(readAdminAuditEntries());
+        setStorageError("");
+      } catch (error) {
+        setEntries([]);
+        setStorageError(errorText(error));
+      } finally {
+        setLoaded(true);
+      }
+    }
+
+    refresh();
+    window.addEventListener("storage", refresh);
+    window.addEventListener(ADMIN_AUDIT_CHANGE_EVENT, refresh);
+    return () => {
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener(ADMIN_AUDIT_CHANGE_EVENT, refresh);
+    };
+  }, []);
+
+  const usingSamples = loaded && entries.length === 0 && !storageError;
+  const allEntries = usingSamples ? sampleEntries : entries;
   const visibleEntries = useMemo(() => {
     const search = query.trim().toLowerCase();
-    return sampleEntries.filter((entry) => {
-      const matchesCategory = category === "All activity" || entry.category === category;
+    return allEntries.filter((entry) => {
+      const matchesFilter = filter === "All activity" || entry.category === filter;
       const matchesSearch = !search || [
         entry.timestamp,
         entry.actor,
-        entry.role,
         entry.action,
-        entry.target,
         entry.category,
-        entry.result,
+        entry.recordId,
+        entry.summary,
       ].some((value) => value.toLowerCase().includes(search));
-      return matchesCategory && matchesSearch;
+      return matchesFilter && matchesSearch;
     });
-  }, [category, query]);
+  }, [allEntries, filter, query]);
 
-  const staffCount = new Set(sampleEntries.map((entry) => entry.actor)).size;
-
+  const viewCount = allEntries.filter((entry) => entry.action.toLowerCase().startsWith("viewed")).length;
+  const changedCount = allEntries.filter((entry) => entry.action.toLowerCase().includes("changed") || entry.action.toLowerCase().includes("updated") || entry.action.toLowerCase().includes("created") || entry.action.toLowerCase().includes("deleted")).length;
   return (
     <main className="px-5 pb-16 pt-7 sm:px-8 lg:px-10 lg:pt-10">
       <div className="mx-auto max-w-[1460px]">
@@ -112,14 +98,17 @@ export default function AuditLogsWorkspace() {
         </header>
 
         <p className="mt-6 rounded-2xl border border-[#b89a6d]/20 bg-[#eee4d3] px-5 py-4 font-montserrat text-[10px] leading-5 text-[#67583f]">
-          Sample activity for preview only. Audit logging is not connected to live admin actions.
+          {usingSamples
+            ? "Sample activity shows how booking and patient views or changes are recorded. Live events are saved only in this browser."
+            : "Browser-local demo audit history. Events use a generic administrator identity because staff sign-in is not authenticated."}
         </p>
+        {storageError && <p role="alert" className="mt-3 rounded-xl border border-[#9a4d42]/20 bg-[#f7e9e5] px-4 py-3 font-montserrat text-[10px] text-[#8d4a40]">{storageError}</p>}
 
         <section aria-label="Audit log summary" className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {[
-            [sampleEntries.length, "Sample events"],
-            [staffCount, "Staff represented"],
-            [new Set(sampleEntries.map((entry) => entry.category)).size, "Activity categories"],
+            [allEntries.length, usingSamples ? "Sample events" : "Recorded events"],
+            [viewCount, "Views recorded"],
+            [changedCount, "Changes recorded"],
           ].map(([value, label]) => (
             <article key={label} className="rounded-2xl border border-[#334b39]/10 bg-white/70 p-4 sm:p-5">
               <p className="font-seasons text-2xl text-[#334b38] sm:text-3xl">{value}</p>
@@ -136,57 +125,41 @@ export default function AuditLogsWorkspace() {
                 <circle cx="11" cy="11" r="8" />
                 <path d="m21 21-4.35-4.35" />
               </svg>
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search users, actions, or records…"
-                className="w-full bg-transparent font-montserrat text-[10px] outline-none"
-              />
+              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search users, actions, or records…" className="w-full bg-transparent font-montserrat text-[10px] outline-none" />
             </label>
             <label className="sr-only" htmlFor="audit-category">Filter by category</label>
-            <select
-              id="audit-category"
-              value={category}
-              onChange={(event) => setCategory(event.target.value as (typeof categories)[number])}
-              className="min-h-11 rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3 font-montserrat text-[10px] text-[#354239] outline-none focus:border-[#344b38]/35 focus:ring-3 focus:ring-[#344b38]/8"
-            >
-              {categories.map((option) => <option key={option} value={option}>{option}</option>)}
+            <select id="audit-category" value={filter} onChange={(event) => setFilter(event.target.value as AuditFilter)} className="min-h-11 rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3 font-montserrat text-[10px] text-[#354239] outline-none">
+              {filters.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left">
+            <table className="w-full min-w-[900px] border-collapse text-left">
               <thead className="bg-[#faf9f5] font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#8c918c]">
                 <tr>
                   <th scope="col" className="px-5 py-3">Date &amp; time</th>
                   <th scope="col" className="px-5 py-3">User</th>
-                  <th scope="col" className="px-5 py-3">Action</th>
-                  <th scope="col" className="px-5 py-3">Affected record</th>
+                  <th scope="col" className="px-5 py-3">Activity</th>
+                  <th scope="col" className="px-5 py-3">Record</th>
+                  <th scope="col" className="px-5 py-3">Details</th>
                   <th scope="col" className="px-5 py-3">Category</th>
-                  <th scope="col" className="px-5 py-3">Result</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#334b39]/7">
                 {visibleEntries.map((entry) => (
-                  <tr key={`${entry.timestamp}-${entry.action}-${entry.target}`} className="font-montserrat text-[9px] text-[#59625b]">
-                    <td className="whitespace-nowrap px-5 py-4 text-[#7a8079]">{entry.timestamp}</td>
-                    <td className="px-5 py-4">
-                      <span className="block font-semibold text-[#39473d]">{entry.actor}</span>
-                      <span className="mt-1 block text-[8px] text-[#92978f]">{entry.role}</span>
-                    </td>
+                  <tr key={entry.id} className="font-montserrat text-[9px] text-[#59625b]">
+                    <td className="whitespace-nowrap px-5 py-4 text-[#7a8079]">{formatTimestamp(entry.timestamp)}</td>
+                    <td className="px-5 py-4 font-semibold text-[#39473d]">{entry.actor}</td>
                     <td className="px-5 py-4 font-semibold text-[#39473d]">{entry.action}</td>
-                    <td className="px-5 py-4">{entry.target}</td>
+                    <td className="px-5 py-4">{entry.recordId}</td>
+                    <td className="max-w-[360px] px-5 py-4">{entry.summary}</td>
                     <td className="px-5 py-4">{entry.category}</td>
-                    <td className="px-5 py-4">
-                      <span className="rounded-full bg-[#e7efe5] px-2.5 py-1.5 text-[8px] font-bold text-[#4d6e54]">{entry.result}</span>
-                    </td>
                   </tr>
                 ))}
                 {!visibleEntries.length && (
                   <tr>
                     <td colSpan={6} className="px-5 py-16 text-center font-montserrat text-[10px] text-[#8a9089]">
-                      No activity matches your search.
+                      {loaded ? "No activity matches your search." : "Loading audit activity…"}
                     </td>
                   </tr>
                 )}
