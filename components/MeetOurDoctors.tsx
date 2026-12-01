@@ -75,7 +75,7 @@ export default function MeetOurDoctors() {
               key={doctor.id}
               data-motion="card"
               data-motion-delay={String(120 + doctors.indexOf(doctor) * 110)}
-              className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-[#4C5534]/10 bg-[#4C5534] shadow-[0_8px_28px_rgba(76,85,52,0.09)] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(76,85,52,0.17)]"
+              className="doctor-card group flex h-full flex-col overflow-hidden rounded-[20px] border border-[#4C5534]/10 bg-[#4C5534] shadow-[0_8px_28px_rgba(76,85,52,0.09)] transition-shadow duration-500 hover:shadow-[0_18px_40px_rgba(76,85,52,0.17)]"
             >
               {/* Doctor image */}
               <div data-motion="image" className="relative aspect-[4/3.8] overflow-hidden bg-[#FFFCF3]">
@@ -87,8 +87,8 @@ export default function MeetOurDoctors() {
                     quality={90}
                     sizes="(max-width: 767px) 100vw, 33vw"
                     className={doctor.id === "dr-ian"
-                      ? "object-cover object-[50%_40%] transition-transform duration-[1100ms] ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:scale-[1.045]"
-                      : "object-cover object-top transition-transform duration-[1100ms] ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:scale-[1.045]"}
+                      ? "object-cover object-[50%_40%]"
+                      : "object-cover object-top"}
                   />
                 ) : (
                   <div role="img" aria-label={`Portrait of ${doctor.name} coming soon`} className="flex h-full items-center justify-center bg-gradient-to-br from-[#FFFCF3] to-[#80755F]/20 font-seasons text-6xl text-[#4C5534]/35">DI</div>

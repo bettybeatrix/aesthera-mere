@@ -402,6 +402,10 @@ body > main {
   [data-motion="card"]:hover {
     transform: translate3d(0, -4px, 0);
   }
+
+  .doctor-card[data-motion="card"]:hover {
+    transform: scale(1.018);
+  }
 }
 
 /* A consistent rhythm for the homepage sections. */
