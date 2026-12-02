@@ -1,4 +1,5 @@
 export const APPOINTMENTS_STORAGE_KEY = "aesthera-admin-overview-appointments-v1";
+export const APPOINTMENTS_CHANGE_EVENT = "aesthera-admin-appointments-change";
 
 export type PatientLinkedBooking = {
   id: string;

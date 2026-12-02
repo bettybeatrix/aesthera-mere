@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ChevronRightIcon } from "@/components/Icons";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode, type SVGProps } from "react";
 import AppointmentEditor from "@/components/admin/AppointmentEditor";
-import { APPOINTMENTS_STORAGE_KEY, linkPatientBookings } from "@/components/admin/patientLinks";
+import { APPOINTMENTS_CHANGE_EVENT, APPOINTMENTS_STORAGE_KEY, linkPatientBookings } from "@/components/admin/patientLinks";
 import { recordAdminAuditEntries, type NewAdminAuditEntry } from "@/lib/admin-audit";
 
 type Status = "Pending" | "Confirmed" | "Completed";
@@ -67,6 +67,7 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
     if (!hydrated) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appointments));
+      window.dispatchEvent(new Event(APPOINTMENTS_CHANGE_EVENT));
     } catch { /* The overview still works for the current session without storage. */ }
   }, [appointments, hydrated]);
 

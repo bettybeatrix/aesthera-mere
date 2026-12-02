@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type SVGProps } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import AppointmentEditor from "@/components/admin/AppointmentEditor";
-import { APPOINTMENTS_STORAGE_KEY, linkPatientBookings } from "@/components/admin/patientLinks";
+import { APPOINTMENTS_CHANGE_EVENT, APPOINTMENTS_STORAGE_KEY, linkPatientBookings } from "@/components/admin/patientLinks";
 import { recordAdminAuditEntries, type NewAdminAuditEntry } from "@/lib/admin-audit";
 
 type AppointmentStatus = "Pending" | "Confirmed" | "Completed" | "Cancelled";
@@ -73,8 +73,26 @@ export default function AppointmentsWorkspace() {
 
   useEffect(() => {
     if (!hydrated) return;
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appointments)); } catch { /* Current-session state still works. */ }
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appointments));
+      window.dispatchEvent(new Event(APPOINTMENTS_CHANGE_EVENT));
+    } catch { /* Current-session state still works. */ }
   }, [appointments, hydrated]);
+
+  useEffect(() => {
+    function selectFromHash() {
+      const id = window.location.hash.slice(1);
+      if (!id.startsWith("APT-")) return;
+      const appointment = appointments.find((item) => item.id === id);
+      if (appointment) setSelectedDate(appointment.date);
+      setSelectedId(id);
+      setQuery(id);
+      setView("list");
+    }
+    selectFromHash();
+    window.addEventListener("hashchange", selectFromHash);
+    return () => window.removeEventListener("hashchange", selectFromHash);
+  }, [appointments]);
 
   useEffect(() => {
     if (!notice) return;

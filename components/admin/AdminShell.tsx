@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode, type SVGProps } from "react";
 import { ADMIN_LOGIN_PATH, ADMIN_SESSION_KEY, createAdminSession, isAdminSessionActive } from "@/lib/admin-session";
+import AdminHeaderTools from "@/components/admin/AdminHeaderTools";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
@@ -230,17 +231,8 @@ function AdminWorkspaceShell({ children, onLogout }: { children: ReactNode; onLo
             <Icon className="h-5 w-5"><path d="M4 7h16M4 12h16M4 17h16" /></Icon>
           </button>
 
-          <label className="hidden w-full max-w-[360px] items-center gap-3 rounded-full border border-[#2f4434]/10 bg-white/70 px-4 py-2.5 text-[#6f786f] md:flex">
-            <Icon className="h-4 w-4 shrink-0"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></Icon>
-            <span className="sr-only">Search admin</span>
-            <input type="search" disabled title="Search is unavailable" placeholder="Search patients, bookings, treatments…" className="w-full cursor-not-allowed bg-transparent font-montserrat text-[11px] text-[#28332b] outline-none placeholder:text-[#8c918b]" />
-          </label>
-
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <button type="button" disabled title="Notifications are unavailable" aria-label="Notifications" className="relative flex h-10 w-10 cursor-not-allowed items-center justify-center rounded-full border border-[#2f4434]/10 bg-white/75 text-[#45584a]">
-              <Icon className="h-[18px] w-[18px]"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></Icon>
-              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#a47a55] ring-2 ring-white" />
-            </button>
+            <AdminHeaderTools />
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#344b38] font-seasons text-sm font-semibold text-white">AM</span>
           </div>
         </header>

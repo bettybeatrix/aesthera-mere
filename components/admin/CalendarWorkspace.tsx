@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode, type SVGProps } from "react";
 import AppointmentEditor from "@/components/admin/AppointmentEditor";
-import { APPOINTMENTS_STORAGE_KEY, linkPatientBookings } from "@/components/admin/patientLinks";
+import { APPOINTMENTS_CHANGE_EVENT, APPOINTMENTS_STORAGE_KEY, linkPatientBookings } from "@/components/admin/patientLinks";
 import { recordAdminAuditEntries, type NewAdminAuditEntry } from "@/lib/admin-audit";
 
 type IconProps = SVGProps<SVGSVGElement>;
@@ -53,7 +53,13 @@ export default function CalendarWorkspace() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => { queueMicrotask(() => { try { const raw = window.localStorage.getItem(STORAGE_KEY); if (raw) setAppointments(linkPatientBookings(JSON.parse(raw) as StoredAppointment[])); } catch { /* Use samples. */ } setHydrated(true); }); }, []);
-  useEffect(() => { if (!hydrated) return; try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appointments)); } catch { /* Current session remains usable. */ } }, [appointments, hydrated]);
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appointments));
+      window.dispatchEvent(new Event(APPOINTMENTS_CHANGE_EVENT));
+    } catch { /* Current session remains usable. */ }
+  }, [appointments, hydrated]);
   useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(""), 2500); return () => window.clearTimeout(timer); }, [notice]);
 
   const items = useMemo(() => appointments.map(toCalendarItem), [appointments]);
