@@ -1,0 +1,10 @@
+@media (prefers-reduced-motion: no-preference) {
+  .categoryContent {
+    animation: categoryFade 280ms ease-out;
+  }
+}
+
+@keyframes categoryFade {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}

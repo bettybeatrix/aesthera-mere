@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import BookingTrigger from "@/components/BookingTrigger";
 import { CalendarIcon, ChevronRightIcon } from "@/components/Icons";
 import type { PromoCard, PricingTable } from "@/types/promo";
+import TreatmentPackages from "./TreatmentPackages";
 
 // ---------------------------------------------------------------------------
 // Category filter config
@@ -398,51 +399,12 @@ function PromoCardItem({
 }
 
 // ---------------------------------------------------------------------------
-// Pricing Table
-// ---------------------------------------------------------------------------
-function PricingTableBlock({ table }: { table: PricingTable }) {
-  return (
-    <div className="overflow-hidden rounded-[20px] border border-[#80755F]/20 bg-white shadow-sm">
-      <div className="border-b border-[#80755F]/15 bg-[#4C5534] px-6 py-4 text-white">
-        <h3 className="font-seasons text-xl">{table.title}</h3>
-        <p className="font-montserrat text-xs text-white/80">{table.subtitle}</p>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left font-montserrat text-xs">
-          <thead className="border-b border-[#80755F]/15 bg-[#FFFCF3] text-[10px] uppercase tracking-wider text-[#80755F]">
-            <tr>
-              <th className="px-6 py-3.5">Treatment</th>
-              <th className="px-6 py-3.5">Regular</th>
-              <th className="px-6 py-3.5">Promo Single</th>
-              <th className="px-6 py-3.5">{table.packageType} Package</th>
-              <th className="px-6 py-3.5">Effective / Session</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#80755F]/10">
-            {table.rows.map((row) => (
-              <tr key={row.name}>
-                <td className="px-6 py-4 font-semibold text-[#4C5534]">{row.name}</td>
-                <td className="px-6 py-4 text-[#80755F]">{formatPrice(row.regular)}</td>
-                <td className="px-6 py-4 font-medium text-[#4C5534]">{formatPrice(row.promo)}</td>
-                <td className="px-6 py-4 font-semibold text-[#4C5534]">{formatPrice(row.package)}</td>
-                <td className="px-6 py-4 font-semibold text-[#4f6442]">{formatPrice(row.effective)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Main exported client component
 // ---------------------------------------------------------------------------
 export default function PromosList({ promos, pricingTables }: PromosListProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [activeCategory, setActiveCategory] = useState<string>("all");
-  const [activeTableTab, setActiveTableTab] = useState<"facials" | "drips">("facials");
   const [showAllPromos, setShowAllPromos] = useState(false);
   const selectedPromo = promos.find((promo) => promo.id === searchParams.get("offer")) ?? null;
 
@@ -462,13 +424,6 @@ export default function PromosList({ promos, pricingTables }: PromosListProps) {
       : promos.filter((p) => p.category === activeCategory);
   const visiblePromos = showAllPromos ? filteredPromos : filteredPromos.slice(0, 6);
   const hasMorePromos = filteredPromos.length > 6;
-
-  const facialTables = pricingTables.filter((t) =>
-    ["premium-facials", "elite-facials"].includes(t.id)
-  );
-  const dripTables = pricingTables.filter((t) =>
-    ["hero-drips", "divine-drips"].includes(t.id)
-  );
 
   return (
     <>
@@ -573,49 +528,7 @@ export default function PromosList({ promos, pricingTables }: PromosListProps) {
         )}
       </section>
 
-      {/* ── Pricing Tables ─────────────────────────────────────────── */}
-      <section className="border-t border-[#80755F]/15 bg-[#F9F5EC] px-6 py-14 md:px-10 md:py-20">
-        <div className="mx-auto max-w-[1280px]">
-          <div className="mx-auto max-w-[750px] text-center">
-            <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.24em] text-[#80755F]">
-              Package Value Breakdown
-            </p>
-            <h2 className="font-seasons mt-3 text-[clamp(2.4rem,4.5vw,3.8rem)] leading-tight text-[#4C5534]">
-              Official Treatment Packages
-            </h2>
-            <p className="mt-3 font-montserrat text-sm leading-7 text-[#80755F]">
-              Enjoy substantial savings with our structured treatment passes. Buy
-              5 get 1 free on facials, or buy 10 get 2 free on hero wellness drips.
-            </p>
-
-            {/* Tab switcher */}
-            <div className="mt-6 inline-flex rounded-full border border-[#80755F]/20 bg-white p-1">
-              {(["facials", "drips"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setActiveTableTab(tab)}
-                  className={`rounded-full px-6 py-2.5 font-montserrat text-xs font-semibold ${
-                    activeTableTab === tab
-                      ? "bg-[#4C5534] text-white shadow-sm"
-                      : "text-[#4C5534]"
-                  }`}
-                >
-                  {tab === "facials" ? "Facial Packages (5 + 1)" : "Aesthera Drips (10 + 2 & 5 + 1)"}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-10 space-y-8">
-            {(activeTableTab === "facials" ? facialTables : dripTables).map(
-              (table) => (
-                <PricingTableBlock key={table.id} table={table} />
-              )
-            )}
-          </div>
-        </div>
-      </section>
+      <TreatmentPackages pricingTables={pricingTables} />
 
       {/* ── Detail Modal ───────────────────────────────────────────── */}
       {selectedPromo && (
