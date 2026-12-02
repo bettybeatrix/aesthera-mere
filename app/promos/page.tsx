@@ -6,7 +6,7 @@ import Footer from "@/components/Footer";
 import Consultation from "@/components/Consultation";
 import PromoHeroSlideshow from "./PromoHeroSlideshow";
 import PromosList from "./PromosList";
-import { getPromos, getPricingTables } from "@/lib/promos";
+import { getPromos } from "@/lib/promos";
 
 const archivedPromoIds = new Set([
   "ultraformer-mpt",
@@ -81,16 +81,12 @@ async function PromosContent() {
   // build-time prerendering.
   await connection();
 
-  const [promos, pricingTables] = await Promise.all([
-    getPromos(),
-    getPricingTables(),
-  ]);
+  const promos = await getPromos();
 
   return (
     <>
       <PromosList
         promos={promos.filter((promo) => !archivedPromoIds.has(promo.id))}
-        pricingTables={pricingTables}
       />
 
       <Consultation />

@@ -189,7 +189,7 @@ export default function Navbar() {
 
       <nav
         aria-label="Main navigation"
-        className="mx-auto flex h-[82px] w-full max-w-[1440px] items-center justify-between gap-4 px-5 md:px-8"
+        className="relative z-20 mx-auto flex h-[82px] w-full max-w-[1440px] items-center justify-between gap-4 px-5 md:px-8"
       >
 
 
@@ -340,12 +340,15 @@ export default function Navbar() {
 
 {/* Shared full-screen treatment menu */}
 {treatmentsOpen && (
-  <div ref={treatmentsMenuRef}>
-    <TreatmentsMegaMenu
-      categories={treatmentCategories}
-      onClose={() => setTreatmentsOpen(false)}
-    />
-  </div>
+  <>
+    <div aria-hidden="true" className="fixed inset-x-0 top-[82px] z-10 h-[calc(100dvh-82px)] bg-[#28301F]/45 backdrop-blur-[6px]" />
+    <div ref={treatmentsMenuRef} className="relative z-20">
+      <TreatmentsMegaMenu
+        categories={treatmentCategories}
+        onClose={() => setTreatmentsOpen(false)}
+      />
+    </div>
+  </>
 )}
 
       {menuOpen && (

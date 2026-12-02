@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import BookingTrigger from "@/components/BookingTrigger";
 import { CalendarIcon, ChevronRightIcon } from "@/components/Icons";
-import type { PromoCard, PricingTable } from "@/types/promo";
+import type { PromoCard } from "@/types/promo";
 import TreatmentPackages from "./TreatmentPackages";
 
 // ---------------------------------------------------------------------------
@@ -26,7 +26,6 @@ const CATEGORIES = [
 // ---------------------------------------------------------------------------
 interface PromosListProps {
   promos: PromoCard[];
-  pricingTables: PricingTable[];
 }
 
 const pesoFormatter = new Intl.NumberFormat("en-PH", {
@@ -401,7 +400,7 @@ function PromoCardItem({
 // ---------------------------------------------------------------------------
 // Main exported client component
 // ---------------------------------------------------------------------------
-export default function PromosList({ promos, pricingTables }: PromosListProps) {
+export default function PromosList({ promos }: PromosListProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [activeCategory, setActiveCategory] = useState<string>("all");
@@ -528,7 +527,7 @@ export default function PromosList({ promos, pricingTables }: PromosListProps) {
         )}
       </section>
 
-      <TreatmentPackages pricingTables={pricingTables} />
+      <TreatmentPackages />
 
       {/* ── Detail Modal ───────────────────────────────────────────── */}
       {selectedPromo && (

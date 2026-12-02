@@ -48,12 +48,6 @@ export default function TreatmentsMegaMenu({
   categories,
   onClose,
 }: Props) {
-  const desktopColumns = [
-    [categories[0]],
-    [categories[1]],
-    [categories[2], categories[3]],
-  ];
-
   return (
     <div
       id="treatments-mega-menu"
@@ -72,18 +66,14 @@ export default function TreatmentsMegaMenu({
           ))}
         </div>
 
-        {/* Independent desktop columns avoid grid-row whitespace. */}
-        <div className="hidden grid-cols-3 gap-x-14 lg:grid">
-          {desktopColumns.map((column, index) => (
-            <div key={index} className="space-y-6">
-              {column.filter(Boolean).map((category) => (
-                <TreatmentCategory
-                  key={category.title}
-                  category={category}
-                  onClose={onClose}
-                />
-              ))}
-            </div>
+        {/* Keep all four desktop category headings on the same row. */}
+        <div className="hidden grid-cols-4 gap-x-6 lg:grid xl:grid-cols-[1fr_1fr_1fr_1.5fr]">
+          {categories.map((category) => (
+            <TreatmentCategory
+              key={category.title}
+              category={category}
+              onClose={onClose}
+            />
           ))}
         </div>
       </div>
