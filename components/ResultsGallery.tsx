@@ -5,6 +5,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { treatmentResults, type ResultPhoto } from "@/data/results";
 import styles from "./ResultsGallery.module.css";
+import photoGrade from "./ResultsPhotoGrade.module.css";
 
 const PREVIEW_COUNT = 4;
 type ComparisonItem = { id: string; title: string; photo: ResultPhoto };
@@ -29,7 +30,7 @@ function Comparison({ item, enlarged = false, eager = false }: {
         <figcaption>{side === "before" ? "Before" : "After"}</figcaption>
         <div className={styles.imageViewport}>
           <Image src={item.photo[side]} alt={`${side === "before" ? "Before" : "After"} ${item.title}, ${item.photo.view}`}
-            fill sizes={sizes} quality={90} preload={eager} className={styles.photo} />
+            fill sizes={sizes} quality={90} preload={eager} className={`${styles.photo} ${photoGrade.photo}`} />
         </div>
       </figure>)}
     </div>
@@ -55,7 +56,7 @@ function BeforeAfterSlider({ item }: { item: ComparisonItem }) {
         fill
         sizes="(max-width: 700px) 90vw, 880px"
         quality={90}
-        className={styles.sliderPhoto}
+        className={`${styles.sliderPhoto} ${photoGrade.photo}`}
       />
       <div className={styles.beforeLayer} aria-hidden="true">
         <Image
@@ -64,7 +65,7 @@ function BeforeAfterSlider({ item }: { item: ComparisonItem }) {
           fill
           sizes="(max-width: 700px) 90vw, 880px"
           quality={90}
-          className={styles.sliderPhoto}
+          className={`${styles.sliderPhoto} ${photoGrade.photo}`}
         />
       </div>
       <span className={`${styles.sliderLabel} ${styles.beforeLabel}`}>Before</span>

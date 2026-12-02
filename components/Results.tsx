@@ -6,6 +6,7 @@ import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import { treatmentResults } from "@/data/results";
+import photoGrade from "./ResultsPhotoGrade.module.css";
 
 const bodyPeel = treatmentResults.find((result) => result.id === "body-peel")!;
 const juvelook = treatmentResults.find((result) => result.id === "juvelook")!;
@@ -175,15 +176,15 @@ export default function Results() {
                       fill
                       quality={90}
                       sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw"
-                      className="object-contain"
+                      className={`object-contain ${photoGrade.photo}`}
                     />
                   ) : (
                     <div className="grid h-full grid-cols-2">
                       <div className="relative overflow-hidden border-r border-[#80755F]/25">
-                        <Image src={result.before} alt={`Before ${result.title}`} fill quality={90} sizes="(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 17vw" className="object-cover" />
+                        <Image src={result.before} alt={`Before ${result.title}`} fill quality={90} sizes="(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 17vw" className={`object-cover ${photoGrade.photo}`} />
                       </div>
                       <div className="relative overflow-hidden">
-                        <Image src={result.after} alt={`After ${result.title}`} fill quality={90} sizes="(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 17vw" className="object-cover" />
+                        <Image src={result.after} alt={`After ${result.title}`} fill quality={90} sizes="(max-width: 639px) 50vw, (max-width: 1023px) 25vw, 17vw" className={`object-cover ${photoGrade.photo}`} />
                       </div>
                     </div>
                   )}

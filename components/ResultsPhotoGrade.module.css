@@ -1,0 +1,4 @@
+.photo {
+  /* Peach warmth with clear detail; applied equally to every before/after image. */
+  filter: brightness(1.015) contrast(1.045) sepia(.18) saturate(1.12) hue-rotate(-8deg);
+}
