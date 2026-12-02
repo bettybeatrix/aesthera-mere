@@ -132,7 +132,7 @@ export default function Promos() {
             onBlurCapture={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget)) setAutoPlayPaused(false);
             }}
-            className="flex min-w-0 items-stretch snap-x snap-mandatory gap-5 overflow-x-auto py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:gap-6"
+            className="flex min-w-0 items-stretch snap-x snap-mandatory gap-5 overflow-x-auto overflow-y-hidden py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:gap-6"
           >
           {loopingOffers.map((offer, offerIndex) => (
             <article

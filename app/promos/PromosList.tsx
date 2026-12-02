@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import BookingTrigger from "@/components/BookingTrigger";
@@ -79,6 +80,11 @@ export function PromoModal({
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [closing, setClosing] = useState(false);
   const [failedImage, setFailedImage] = useState<string | null>(null);
+  const portalRoot = useSyncExternalStore<HTMLElement | null>(
+    () => () => {},
+    () => document.body,
+    () => null
+  );
 
   const requestClose = useCallback(() => {
     if (closeTimer.current) return;
@@ -106,7 +112,7 @@ export function PromoModal({
       observer.disconnect();
       content.removeEventListener("scroll", updateHint);
     };
-  }, [card.id]);
+  }, [card.id, portalRoot]);
 
   function viewMoreDetails() {
     const content = contentRef.current;
@@ -120,6 +126,7 @@ export function PromoModal({
   }
 
   useEffect(() => {
+    if (!portalRoot) return;
     const previousFocus = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     panelRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
@@ -154,7 +161,7 @@ export function PromoModal({
       document.body.style.overflow = previousOverflow;
       previousFocus?.focus();
     };
-  }, [requestClose]);
+  }, [requestClose, portalRoot]);
 
   const promoLabel = getPromoPriceLabel(card);
   const regularLabel = getRegularPriceLabel(card);
@@ -179,7 +186,9 @@ export function PromoModal({
   const bonusIsFree = /\b(free|complimentary)\b/i.test(card.bonusText ?? "");
   const validity = card.validity ?? (card.validUntil ? `Until ${card.validUntil}` : undefined);
 
-  return (
+  if (!portalRoot) return null;
+
+  return createPortal(
     <div
       className={`promo-campaign-overlay fixed inset-0 z-50 grid place-items-center bg-[#4C5534]/60 p-3 backdrop-blur-sm sm:p-5 ${closing ? "promo-campaign-closing" : ""}`}
       onClick={requestClose}
@@ -226,7 +235,7 @@ export function PromoModal({
                     <s className="font-montserrat text-sm font-medium text-white/80 decoration-1">{regularLabel}</s>
                   </p>
                 )}
-                <p className="mt-1 font-seasons text-[clamp(2.2rem,5vw,3.6rem)] leading-tight [overflow-wrap:anywhere]">{priceText}</p>
+                <p className="mt-1 font-serif text-[clamp(2.2rem,5vw,3.6rem)] leading-tight [overflow-wrap:anywhere]">{priceText}</p>
                 {savingsAmount !== null && savingsAmount > 0 && (
                   <div className="mt-2 border-t border-[#B39552]/70 pt-2">
                     <p className="flex items-start gap-2 text-[#F6F3ED]">
@@ -234,7 +243,7 @@ export function PromoModal({
                         <path d="M3 4h7l10 10-7 7L3 11V4Z" strokeLinejoin="round" />
                         <circle cx="7.5" cy="8.5" r="1" />
                       </svg>
-                      <span className="font-seasons text-[clamp(1.15rem,2.3vw,1.4rem)] leading-snug md:whitespace-nowrap">Save {formatPrice(savingsAmount)} on this offer</span>
+                      <span className="font-serif text-[clamp(1.15rem,2.3vw,1.4rem)] leading-snug md:whitespace-nowrap">Save {formatPrice(savingsAmount)} on this offer</span>
                     </p>
                     {!startingPrice && /per bottle/i.test(promoLabel ?? "") && <p className="mt-1 font-montserrat text-[9px] leading-4 text-white/75">Savings per bottle.</p>}
                   </div>
@@ -295,7 +304,8 @@ export function PromoModal({
           </div>
         </div>
       </section>
-    </div>
+    </div>,
+    portalRoot
   );
 }
 
