@@ -156,7 +156,7 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
 
   const metrics = [
     { label: "Today’s appointments", value: currentAppointments.length, trend: "Today", href: "#appointments", icon: <Icon><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></Icon> },
-    { label: "Patients this month", value: 128, trend: "+12%", href: "/admin/appointments", icon: <Icon><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /></Icon> },
+    { label: "Patients this month", value: 128, trend: "+12%", href: "/admin/patients", icon: <Icon><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /></Icon> },
     { label: "Treatment catalog", value: treatmentCount, trend: `${categoryCount} categories`, href: "#catalog", icon: <Icon><path d="M12 3v18M3 12h18" /><circle cx="12" cy="12" r="9" /></Icon> },
     { label: "Active promotions", value: promoCount, trend: "Live", href: "/promos", icon: <Icon><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7M2 7h20v5H2zM12 7v14" /></Icon> },
   ];

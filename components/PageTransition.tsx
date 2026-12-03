@@ -10,7 +10,7 @@ export default function PageTransition({ children }: { children: ReactNode }) {
 
   return (
     <div
-      key={pathname}
+      key={admin ? "admin" : pathname}
       className={
         admin
           ? "contents"
