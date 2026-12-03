@@ -57,6 +57,7 @@ export default function AppointmentsWorkspace() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"All" | AppointmentStatus>("All");
   const [selectedDate, setSelectedDate] = useState(todayKey);
+  const [allDates, setAllDates] = useState(false);
   const [selectedId, setSelectedId] = useState(seedAppointments[0].id);
   const [editor, setEditor] = useState<"new" | string | null>(null);
   const [notice, setNotice] = useState("");
@@ -68,6 +69,17 @@ export default function AppointmentsWorkspace() {
         if (raw) setAppointments(linkPatientBookings((JSON.parse(raw) as Array<Partial<Appointment> & { patient?: string }>).map(normalizeAppointment)));
       } catch { /* Continue with sample data. */ }
       setHydrated(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("status") === "Pending") {
+        setStatus("Pending");
+        setView("list");
+        setAllDates(params.get("scope") === "all");
+      }
     });
   }, []);
 
@@ -107,7 +119,7 @@ export default function AppointmentsWorkspace() {
     return () => window.removeEventListener("keydown", close);
   }, [editor]);
 
-  const dayAppointments = useMemo(() => appointments.filter((item) => item.date === selectedDate).sort((a, b) => a.time.localeCompare(b.time)), [appointments, selectedDate]);
+  const dayAppointments = useMemo(() => appointments.filter((item) => allDates || item.date === selectedDate).sort((a, b) => (allDates ? a.date.localeCompare(b.date) : 0) || a.time.localeCompare(b.time)), [appointments, selectedDate, allDates]);
   const filteredAppointments = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return dayAppointments.filter((appointment) => {
@@ -119,7 +131,7 @@ export default function AppointmentsWorkspace() {
   const editingAppointment = editor && editor !== "new" ? appointments.find((item) => item.id === editor) ?? null : null;
   const pendingCount = dayAppointments.filter((item) => item.status === "Pending").length;
   const confirmedCount = dayAppointments.filter((item) => item.status === "Confirmed").length;
-  const openSlots = Math.max(0, 14 - dayAppointments.filter((item) => item.status !== "Cancelled").length);
+  const openSlots = allDates ? "—" : Math.max(0, 14 - dayAppointments.filter((item) => item.status !== "Cancelled").length);
 
   function viewAppointment(id: string) {
     const appointment = appointments.find((item) => item.id === id);
@@ -168,7 +180,7 @@ export default function AppointmentsWorkspace() {
     }
     const auditWarning = auditFailure(auditEvents);
     setAppointments((current) => linkPatientBookings(editingAppointment ? current.map((item) => item.id === id ? { ...next, patientId: item.patientId } : item) : [...current, next]));
-    setSelectedDate(next.date); setSelectedId(id); setEditor(null);
+    setSelectedDate(next.date); setAllDates(false); setSelectedId(id); setEditor(null);
     setNotice(`${editingAppointment ? `${next.client}’s appointment was updated.` : `${next.client} was added to the schedule.`}${auditWarning}`);
   }
 
@@ -202,11 +214,25 @@ export default function AppointmentsWorkspace() {
     <main className="px-5 pb-16 pt-7 sm:px-8 lg:px-10 lg:pt-10"><div className="mx-auto max-w-[1460px]">
       <header className="flex flex-col justify-between gap-5 md:flex-row md:items-end"><div><div className="flex flex-wrap items-center gap-2"><p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a8079]">Clinic operations</p></div><h1 className="font-seasons mt-3 text-[clamp(2.4rem,4vw,3.7rem)] leading-none tracking-[-0.025em] text-[#2e4433]">Appointments</h1></div><button type="button" onClick={() => setEditor("new")} className="inline-flex w-fit items-center gap-2 rounded-full bg-[#344c38] px-5 py-3 font-montserrat text-[10px] font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_30px_-14px_rgba(42,66,47,0.75)]"><Icon className="h-4 w-4"><path d="M12 5v14M5 12h14" /></Icon>New appointment</button></header>
 
-      <section aria-label="Appointment summary" className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">{[[dayAppointments.length, "Bookings"], [pendingCount, "Pending appointments"], [confirmedCount, "Confirmed"], [openSlots, "Open slots"]].map(([value, label], index) => <article key={label} className={`rounded-2xl border p-4 sm:p-5 ${index === 1 ? "border-[#b89a6d]/20 bg-[#eee4d3]" : "border-[#334b39]/10 bg-white/70"}`}><p className="font-seasons text-2xl leading-none text-[#334b38] sm:text-3xl">{value}</p><p className="mt-2 font-montserrat text-[9px] font-semibold text-[#465349] sm:text-[10px]">{label}</p></article>)}</section>
+      <section aria-label="Appointment summary" className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">{[[dayAppointments.length, "Bookings"], [pendingCount, "Pending appointments"], [confirmedCount, "Confirmed"], [openSlots, "Open slots"]].map(([value, label], index) => {
+        const className = `rounded-2xl border p-4 sm:p-5 ${index === 1 ? "border-[#b89a6d]/20 bg-[#eee4d3]" : "border-[#334b39]/10 bg-white/70"}`;
+        const content = <><p className="font-seasons text-2xl leading-none text-[#334b38] sm:text-3xl">{value}</p><p className="mt-2 font-montserrat text-[9px] font-semibold text-[#465349] sm:text-[10px]">{label}</p></>;
+        return index === 1
+          ? <button key={label} type="button" onClick={() => { setStatus("Pending"); setView("list"); document.getElementById("appointment-list")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className={`${className} cursor-pointer text-left transition-colors hover:bg-[#e8d9c0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#344b38]`} aria-label={`Show ${value} pending appointments ${allDates ? "across all dates" : "for the selected date"}`}>{content}</button>
+          : <article key={label} className={className}>{content}</article>;
+      })}</section>
 
-      <section className="mt-5 rounded-[24px] border border-[#334b39]/10 bg-white/75 shadow-[0_14px_38px_-30px_rgba(35,54,40,0.45)]">
-        <div className="flex flex-col gap-4 border-b border-[#334b39]/8 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between"><div className="inline-flex w-fit rounded-full bg-[#eef0ea] p-1" role="group" aria-label="Appointment view">{(["list", "calendar"] as const).map((item) => <button key={item} type="button" onClick={() => setView(item)} aria-pressed={view === item} className={`inline-flex min-h-9 items-center gap-2 rounded-full px-4 font-montserrat text-[9px] font-bold uppercase tracking-[0.1em] ${view === item ? "bg-white text-[#3f5844] shadow-sm" : "text-[#7e857e]"}`}>{item}</button>)}</div><div className="flex items-center justify-between gap-2 sm:justify-start"><CircleButton label="Previous day" onClick={() => setSelectedDate((date) => addDays(date, -1))} left /><div className="min-w-[220px] text-center"><p className="font-montserrat text-[10px] font-semibold text-[#3e4c42]">{displayDate(selectedDate)}</p><button type="button" onClick={() => setSelectedDate(todayKey)} className="mt-0.5 font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#708273]">{selectedDate === todayKey ? "Today" : "Return to today"} · {dayAppointments.length} bookings</button></div><CircleButton label="Next day" onClick={() => setSelectedDate((date) => addDays(date, 1))} /></div></div>
-        <div className="grid min-h-[650px] xl:grid-cols-[minmax(0,1fr)_340px]"><div className="min-w-0 border-[#334b39]/8 xl:border-r"><div className="grid gap-3 border-b border-[#334b39]/8 p-4 sm:grid-cols-[minmax(0,1fr)_190px] sm:p-5"><label className="flex min-h-10 items-center gap-3 rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3 text-[#778078]"><Icon className="h-4 w-4 shrink-0"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></Icon><span className="sr-only">Search appointments</span><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder="Search patient, treatment, doctor…" className="w-full bg-transparent font-montserrat text-[10px] text-[#354239] outline-none" /></label><label className="flex min-h-10 items-center gap-2 rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3"><span className="sr-only">Filter by status</span><select value={status} onChange={(event) => setStatus(event.target.value as "All" | AppointmentStatus)} className="w-full bg-transparent font-montserrat text-[10px] font-medium text-[#536057] outline-none">{["All", "Pending", "Confirmed", "Completed", "Cancelled"].map((item) => <option key={item}>{item}</option>)}</select></label></div>{view === "list" ? <AppointmentList appointments={filteredAppointments} selectedId={selectedAppointment?.id ?? ""} onSelect={viewAppointment} /> : <CalendarPreview appointments={filteredAppointments} onSelect={viewAppointment} />}</div><AppointmentDetails appointment={selectedAppointment} onConfirm={() => updateStatus("Confirmed")} onComplete={() => updateStatus("Completed")} onReschedule={() => selectedAppointment && setEditor(selectedAppointment.id)} onCancel={() => updateStatus("Cancelled")} onDelete={deleteAppointment} /></div>
+      <section id="appointment-list" className="mt-5 scroll-mt-24 rounded-[24px] border border-[#334b39]/10 bg-white/75 shadow-[0_14px_38px_-30px_rgba(35,54,40,0.45)]">
+        <div className="flex flex-col gap-4 border-b border-[#334b39]/8 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="inline-flex w-fit rounded-full bg-[#eef0ea] p-1" role="group" aria-label="Appointment view">{(["list", "calendar"] as const).map((item) => <button key={item} type="button" onClick={() => { setView(item); if (item === "calendar") setAllDates(false); }} aria-pressed={view === item} className={`inline-flex min-h-9 items-center gap-2 rounded-full px-4 font-montserrat text-[9px] font-bold uppercase tracking-[0.1em] ${view === item ? "bg-white text-[#3f5844] shadow-sm" : "text-[#7e857e]"}`}>{item}</button>)}</div>
+          <div className="flex items-center justify-between gap-2 sm:justify-start">
+            <button type="button" onClick={() => { setAllDates(true); setView("list"); }} aria-pressed={allDates} className={`min-h-9 rounded-full px-3 font-montserrat text-[8px] font-bold uppercase tracking-[0.08em] ${allDates ? "bg-[#344b38] text-white" : "text-[#708273] hover:bg-[#eef0ea]"}`}>All dates</button>
+            <CircleButton label="Previous day" onClick={() => { setAllDates(false); setSelectedDate((date) => addDays(date, -1)); }} left />
+            <div className="min-w-[180px] text-center"><p className="font-montserrat text-[10px] font-semibold text-[#3e4c42]">{allDates ? "All dates" : displayDate(selectedDate)}</p><button type="button" onClick={() => { setSelectedDate(todayKey); setAllDates(false); }} className="mt-0.5 font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#708273]">{allDates || selectedDate !== todayKey ? "Return to today" : "Today"} · {dayAppointments.length} bookings</button></div>
+            <CircleButton label="Next day" onClick={() => { setAllDates(false); setSelectedDate((date) => addDays(date, 1)); }} />
+          </div>
+        </div>
+        <div className="grid min-h-[650px] xl:grid-cols-[minmax(0,1fr)_340px]"><div className="min-w-0 border-[#334b39]/8 xl:border-r"><div className="grid gap-3 border-b border-[#334b39]/8 p-4 sm:grid-cols-[minmax(0,1fr)_190px] sm:p-5"><label className="flex min-h-10 items-center gap-3 rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3 text-[#778078]"><Icon className="h-4 w-4 shrink-0"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></Icon><span className="sr-only">Search appointments</span><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder="Search patient, treatment, doctor…" className="w-full bg-transparent font-montserrat text-[10px] text-[#354239] outline-none" /></label><label className="flex min-h-10 items-center gap-2 rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3"><span className="sr-only">Filter by status</span><select value={status} onChange={(event) => setStatus(event.target.value as "All" | AppointmentStatus)} className="w-full bg-transparent font-montserrat text-[10px] font-medium text-[#536057] outline-none">{["All", "Pending", "Confirmed", "Completed", "Cancelled"].map((item) => <option key={item}>{item}</option>)}</select></label></div>{view === "list" ? <AppointmentList appointments={filteredAppointments} selectedId={selectedAppointment?.id ?? ""} showDate={allDates} onSelect={viewAppointment} /> : <CalendarPreview appointments={filteredAppointments} onSelect={viewAppointment} />}</div><AppointmentDetails appointment={selectedAppointment} onConfirm={() => updateStatus("Confirmed")} onComplete={() => updateStatus("Completed")} onReschedule={() => selectedAppointment && setEditor(selectedAppointment.id)} onCancel={() => updateStatus("Cancelled")} onDelete={deleteAppointment} /></div>
       </section>
     </div>
 
@@ -219,9 +245,9 @@ export default function AppointmentsWorkspace() {
 function StatusBadge({ status }: { status: AppointmentStatus }) { return <span className={`inline-flex rounded-full px-2.5 py-1.5 font-montserrat text-[8px] font-bold uppercase tracking-[0.08em] ${statusStyles[status]}`}>{status}</span>; }
 function CircleButton({ label, onClick, left }: { label: string; onClick: () => void; left?: boolean }) { return <button type="button" aria-label={label} onClick={onClick} className="flex h-9 w-9 items-center justify-center rounded-full border border-[#334b39]/10 text-[#69736b] hover:bg-[#eef1ea]">{left ? <ChevronLeftIcon className="h-4 w-4" /> : <ChevronRightIcon className="h-4 w-4" />}</button>; }
 
-function AppointmentList({ appointments, selectedId, onSelect }: { appointments: Appointment[]; selectedId: string; onSelect: (id: string) => void }) {
+function AppointmentList({ appointments, selectedId, showDate, onSelect }: { appointments: Appointment[]; selectedId: string; showDate: boolean; onSelect: (id: string) => void }) {
   if (!appointments.length) return <EmptyState />;
-  return <div className="divide-y divide-[#334b39]/7"><div className="hidden grid-cols-[90px_minmax(150px,1fr)_minmax(160px,1.2fr)_110px_90px] gap-4 px-5 py-3 font-montserrat text-[8px] font-semibold uppercase tracking-[0.12em] text-[#939890] lg:grid"><span>Time</span><span>Patient</span><span>Appointment</span><span>Doctor</span><span>Status</span></div>{appointments.map((appointment, index) => <button key={appointment.id} type="button" onClick={() => onSelect(appointment.id)} aria-pressed={selectedId === appointment.id} className={`grid w-full gap-3 px-4 py-4 text-left sm:px-5 lg:grid-cols-[90px_minmax(150px,1fr)_minmax(160px,1.2fr)_110px_90px] lg:items-center lg:gap-4 ${selectedId === appointment.id ? "bg-[#eef2eb]" : "hover:bg-[#faf9f5]"}`}><div className="flex items-center justify-between lg:block"><div><p className="font-montserrat text-[10px] font-bold text-[#35483a]">{timeLabel(appointment.time)}</p></div><span className="lg:hidden"><StatusBadge status={appointment.status} /></span></div><div className="flex min-w-0 items-center gap-3"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-montserrat text-[9px] font-bold ${avatarStyles[index % avatarStyles.length]}`}>{initials(appointment.client)}</span><div className="min-w-0"><p className="truncate font-montserrat text-[10px] font-semibold text-[#3d4a40]">{appointment.client}</p><p className="mt-1 font-montserrat text-[8px] text-[#92978f]">{appointment.id}</p></div></div><div className="min-w-0 pl-12 lg:pl-0"><p className="truncate font-montserrat text-[10px] font-medium text-[#4d5850]">{appointment.treatment}</p><p className="mt-1 font-montserrat text-[8px] text-[#92978f]">{appointment.type}</p></div><p className="hidden font-montserrat text-[9px] text-[#737b74] lg:block">{appointment.doctor}</p><span className="hidden lg:block"><StatusBadge status={appointment.status} /></span></button>)}</div>;
+  return <div className="divide-y divide-[#334b39]/7"><div className="hidden grid-cols-[90px_minmax(150px,1fr)_minmax(160px,1.2fr)_110px_90px] gap-4 px-5 py-3 font-montserrat text-[8px] font-semibold uppercase tracking-[0.12em] text-[#939890] lg:grid"><span>Time</span><span>Patient</span><span>Appointment</span><span>Doctor</span><span>Status</span></div>{appointments.map((appointment, index) => <button key={appointment.id} type="button" onClick={() => onSelect(appointment.id)} aria-pressed={selectedId === appointment.id} className={`grid w-full gap-3 px-4 py-4 text-left sm:px-5 lg:grid-cols-[90px_minmax(150px,1fr)_minmax(160px,1.2fr)_110px_90px] lg:items-center lg:gap-4 ${selectedId === appointment.id ? "bg-[#eef2eb]" : "hover:bg-[#faf9f5]"}`}><div className="flex items-center justify-between lg:block"><div><p className="font-montserrat text-[10px] font-bold text-[#35483a]">{timeLabel(appointment.time)}</p></div><span className="lg:hidden"><StatusBadge status={appointment.status} /></span></div><div className="flex min-w-0 items-center gap-3"><span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-montserrat text-[9px] font-bold ${avatarStyles[index % avatarStyles.length]}`}>{initials(appointment.client)}</span><div className="min-w-0"><p className="truncate font-montserrat text-[10px] font-semibold text-[#3d4a40]">{appointment.client}</p><p className="mt-1 font-montserrat text-[8px] text-[#92978f]">{appointment.id}</p></div></div><div className="min-w-0 pl-12 lg:pl-0"><p className="truncate font-montserrat text-[10px] font-medium text-[#4d5850]">{appointment.treatment}</p><p className="mt-1 font-montserrat text-[8px] text-[#92978f]">{appointment.type}{showDate ? ` · ${displayDate(appointment.date)}` : ""}</p></div><p className="hidden font-montserrat text-[9px] text-[#737b74] lg:block">{appointment.doctor}</p><span className="hidden lg:block"><StatusBadge status={appointment.status} /></span></button>)}</div>;
 }
 
 function CalendarPreview({ appointments, onSelect }: { appointments: Appointment[]; onSelect: (id: string) => void }) {
