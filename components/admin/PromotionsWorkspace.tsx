@@ -6,6 +6,7 @@ import type { PromoCard, PromoCategory, PromoCampaignSettings } from "@/types/pr
 import { PricingTableBlock } from "@/components/admin/PricingTableBlock";
 import PromoCampaignHero from "@/components/promos/PromoCampaignHero";
 import type { PricingTable } from "@/types/promo";
+import { isRecord, isStringArray, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
 type Props = { initialPromos: PromoCard[]; initialPricingTables: PricingTable[]; initialCampaign: PromoCampaignSettings };
 type PromoForm = Omit<PromoCard, "id">;
@@ -26,6 +27,59 @@ const categories: { value: Exclude<PromoCategory, "all">; label: string }[] = [
   { value: "injectables", label: "Injectables" },
   { value: "contour", label: "Lifting & Contouring" },
 ];
+const PROMOS_STORAGE_KEY = "aesthera-admin-promotions-v1";
+const PRICING_STORAGE_KEY = "aesthera-admin-pricing-tables-v1";
+const CAMPAIGN_STORAGE_KEY = "aesthera-admin-promo-campaign-v1";
+
+function isPromoCards(value: unknown): value is PromoCard[] {
+  return Array.isArray(value) && value.every((item) =>
+    isRecord(item) &&
+    typeof item.id === "string" &&
+    typeof item.title === "string" &&
+    categories.some((category) => category.value === item.category) &&
+    typeof item.categoryLabel === "string" &&
+    typeof item.badge === "string" &&
+    typeof item.subtitle === "string" &&
+    (item.promoPrice === undefined || typeof item.promoPrice === "number") &&
+    (item.regularPrice === undefined || typeof item.regularPrice === "number") &&
+    typeof item.description === "string" &&
+    (item.recommendedFor === undefined || isStringArray(item.recommendedFor)) &&
+    isStringArray(item.inclusions) &&
+    typeof item.image === "string" &&
+    (item.terms === undefined || isStringArray(item.terms)) &&
+    typeof item.publishedAt === "string" &&
+    (item.isActive === undefined || typeof item.isActive === "boolean"),
+  );
+}
+
+function isPricingTables(value: unknown): value is PricingTable[] {
+  return Array.isArray(value) && value.every((table) =>
+    isRecord(table) &&
+    typeof table.id === "string" &&
+    typeof table.title === "string" &&
+    typeof table.subtitle === "string" &&
+    (table.packageType === "5+1" || table.packageType === "10+2") &&
+    Array.isArray(table.rows) &&
+    table.rows.every((row) =>
+      isRecord(row) &&
+      typeof row.name === "string" &&
+      typeof row.regular === "number" &&
+      typeof row.promo === "number" &&
+      typeof row.package === "number" &&
+      typeof row.effective === "number",
+    ),
+  );
+}
+
+function isPromoCampaign(value: unknown): value is PromoCampaignSettings {
+  return isRecord(value) &&
+    typeof value.eyebrow === "string" &&
+    typeof value.headlineLine1 === "string" &&
+    typeof value.headlineLine2 === "string" &&
+    typeof value.description === "string" &&
+    typeof value.heroImage === "string" &&
+    typeof value.heroImageAlt === "string";
+}
 
 const lines = (value: string[]) => (value ?? []).join("\n");
 const parseLines = (value: string) => value.split("\n").map((item) => item.trim()).filter(Boolean);
@@ -39,10 +93,25 @@ function Icon({ children }: { children: React.ReactNode }) {
 }
 
 export default function PromotionsWorkspace({ initialPromos, initialPricingTables, initialCampaign }: Props) {
-  const [promos, setPromos] = useState(initialPromos);
-  const [pricingTables, setPricingTables] = useState(initialPricingTables);
+  const [promos, setPromos, , promosStorageError] = useAdminLocalStorage(
+    PROMOS_STORAGE_KEY,
+    initialPromos,
+    "Promotion changes",
+    isPromoCards,
+  );
+  const [pricingTables, setPricingTables, , pricingStorageError] = useAdminLocalStorage(
+    PRICING_STORAGE_KEY,
+    initialPricingTables,
+    "Pricing table changes",
+    isPricingTables,
+  );
   const [activeTableTab, setActiveTableTab] = useState<"facials" | "drips">("facials");
-  const [campaign, setCampaign] = useState(initialCampaign);
+  const [campaign, setCampaign, , campaignStorageError] = useAdminLocalStorage(
+    CAMPAIGN_STORAGE_KEY,
+    initialCampaign,
+    "Campaign changes",
+    isPromoCampaign,
+  );
   const [todayDate, setTodayDate] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | "active" | "inactive" | "expired">("all");
@@ -53,6 +122,7 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
   const [previewDetailsOpen, setPreviewDetailsOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [pendingDelete, setPendingDelete] = useState<PromoCard | null>(null);
+  const storageError = [promosStorageError, pricingStorageError, campaignStorageError].filter(Boolean).join(" ");
 
   useEffect(() => {
     setTodayDate(new Date().toISOString().slice(0, 10));
@@ -300,6 +370,7 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
 
         </div>
       </header>
+      {storageError && <p role="alert" className="mx-auto mt-4 max-w-[1280px] rounded-xl border border-[#9a4d42]/20 bg-[#f7e9e5] px-4 py-3 font-montserrat text-[10px] text-[#8d4a40]">{storageError}</p>}
       <PromoCampaignHero campaign={campaign} editable onChange={setCampaign} onSave={() => setNotice("Campaign banner updated in the editor.")} />
       <section className="mx-auto max-w-[1280px] px-6 py-7 md:px-10">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

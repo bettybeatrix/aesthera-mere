@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import type { TestimonialRecord, TestimonialSource, TestimonialStatus } from "@/types/testimonial";
+import { isRecord, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
 type Props = { initialTestimonials: TestimonialRecord[] };
 type FormState = Omit<TestimonialRecord, "id">;
@@ -27,6 +28,25 @@ const sources: TestimonialSource[] = [
   "Other",
   "Not recorded",
 ];
+const STORAGE_KEY = "aesthera-admin-testimonials-v1";
+
+function isTestimonials(value: unknown): value is TestimonialRecord[] {
+  return Array.isArray(value) && value.every((item) =>
+    isRecord(item) &&
+    typeof item.id === "string" &&
+    typeof item.quote === "string" &&
+    typeof item.name === "string" &&
+    typeof item.detail === "string" &&
+    (item.rating === undefined || typeof item.rating === "number") &&
+    typeof item.treatment === "string" &&
+    sources.some((source) => source === item.source) &&
+    typeof item.permissionDate === "string" &&
+    typeof item.permissionReference === "string" &&
+    (item.status === "pending" || item.status === "approved" || item.status === "hidden") &&
+    typeof item.isFeatured === "boolean" &&
+    typeof item.isLegacy === "boolean",
+  );
+}
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (
@@ -53,7 +73,12 @@ function hasPermissionRecord(item: Pick<TestimonialRecord, "permissionDate" | "p
 }
 
 export default function TestimonialsWorkspace({ initialTestimonials }: Props) {
-  const [items, setItems] = useState(initialTestimonials);
+  const [items, setItems, , storageError] = useAdminLocalStorage(
+    STORAGE_KEY,
+    initialTestimonials,
+    "Testimonial changes",
+    isTestimonials,
+  );
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | TestimonialStatus>("all");
   const [formOpen, setFormOpen] = useState(false);
@@ -263,6 +288,7 @@ export default function TestimonialsWorkspace({ initialTestimonials }: Props) {
         </div>
       </header>
       <div className="mx-auto max-w-[1280px] px-6 pt-7 md:px-10">
+        {storageError && <p role="alert" className="mb-4 rounded-xl border border-[#9a4d42]/20 bg-[#f7e9e5] px-4 py-3 font-montserrat text-[10px] text-[#8d4a40]">{storageError}</p>}
         <section className="mb-6 grid grid-cols-4 gap-3">
           {[
             { label: "Total entries", value: counts.total },

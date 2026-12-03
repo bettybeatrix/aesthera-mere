@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { treatmentResults } from "@/data/results";
+import { isRecord, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
 type ResultEntry = { id: string; title: string; view: string; before: string; after: string };
 type FormState = Omit<ResultEntry, "id">;
@@ -17,13 +18,30 @@ const initialEntries: ResultEntry[] = treatmentResults.flatMap((result) =>
     after: photo.after.src,
   })),
 );
+const STORAGE_KEY = "aesthera-admin-results-v1";
+
+function isResultEntries(value: unknown): value is ResultEntry[] {
+  return Array.isArray(value) && value.every((item) =>
+    isRecord(item) &&
+    typeof item.id === "string" &&
+    typeof item.title === "string" &&
+    typeof item.view === "string" &&
+    typeof item.before === "string" &&
+    typeof item.after === "string",
+  );
+}
 
 function Icon({ children }: { children: React.ReactNode }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">{children}</svg>;
 }
 
 export default function ResultsWorkspace() {
-  const [items, setItems] = useState(initialEntries);
+  const [items, setItems, , storageError] = useAdminLocalStorage(
+    STORAGE_KEY,
+    initialEntries,
+    "Treatment result changes",
+    isResultEntries,
+  );
   const [query, setQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -120,6 +138,7 @@ export default function ResultsWorkspace() {
   return (
     <main className="min-h-screen bg-[#FFFCF3] px-5 pb-16 pt-7 text-[#4C5534] sm:px-8 lg:px-10 lg:pt-8">
       <div className="mx-auto max-w-[1460px]">
+        {storageError && <p role="alert" className="mb-4 rounded-xl border border-[#9a4d42]/20 bg-[#f7e9e5] px-4 py-3 font-montserrat text-[10px] text-[#8d4a40]">{storageError}</p>}
         <header className="mb-7 rounded-[22px] border border-[#80755F]/15 bg-[#F1EBDD] px-6 py-6 sm:px-8">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div>

@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import type { ContentCategory, ContentEntry, ContentStatus } from "@/types/content";
+import { isRecord, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
 type Props = { initialEntries: ContentEntry[] };
 type FormState = Omit<ContentEntry, "id" | "updatedAt">;
@@ -17,6 +18,19 @@ const categories: ContentCategory[] = [
   "Contact Details",
   "Clinic Hours",
 ];
+const STORAGE_KEY = "aesthera-admin-content-v1";
+
+function isContentEntries(value: unknown): value is ContentEntry[] {
+  return Array.isArray(value) && value.every((item) =>
+    isRecord(item) &&
+    typeof item.id === "string" &&
+    categories.some((category) => category === item.category) &&
+    typeof item.title === "string" &&
+    typeof item.body === "string" &&
+    (item.status === "published" || item.status === "draft") &&
+    typeof item.updatedAt === "string",
+  );
+}
 
 const emptyForm: FormState = {
   category: "About Us",
@@ -40,7 +54,12 @@ function statusClass(status: ContentStatus) {
 }
 
 export default function ContentWorkspace({ initialEntries }: Props) {
-  const [items, setItems] = useState(initialEntries);
+  const [items, setItems, , storageError] = useAdminLocalStorage(
+    STORAGE_KEY,
+    initialEntries,
+    "Website content changes",
+    isContentEntries,
+  );
   const [activeCategory, setActiveCategory] = useState<ContentCategory | "All">("All");
   const [query, setQuery] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -177,6 +196,7 @@ export default function ContentWorkspace({ initialEntries }: Props) {
           <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">Website management</p>
           <h1 className="mt-2 font-seasons text-[clamp(2.2rem,4vw,3.2rem)] leading-none text-[#4C5534]">Content</h1>
         </header>
+        {storageError && <p role="alert" className="mt-4 rounded-xl border border-[#9a4d42]/20 bg-[#f7e9e5] px-4 py-3 font-montserrat text-[10px] text-[#8d4a40]">{storageError}</p>}
 
         <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Content summary">
           {[

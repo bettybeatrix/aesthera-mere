@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useMemo, useState, type FormEvent } from "react";
 import type { ManagedTreatment, ManagedTreatmentInput } from "@/types/managed-treatment";
 import { treatmentCategories } from "@/data/treatments";
+import { isRecord, isStringArray, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
 type Props = { initialTreatments: ManagedTreatment[] };
 
@@ -21,6 +22,32 @@ const categories = treatmentCategories.map((category) => ({
   name: category.name,
   groups: category.groups.map((group) => ({ slug: group.slug, title: group.title })),
 }));
+const STORAGE_KEY = "aesthera-admin-treatments-v1";
+
+function isManagedTreatments(value: unknown): value is ManagedTreatment[] {
+  return Array.isArray(value) && value.every((item) =>
+    isRecord(item) &&
+    typeof item.id === "string" &&
+    typeof item.slug === "string" &&
+    typeof item.name === "string" &&
+    typeof item.description === "string" &&
+    typeof item.price === "string" &&
+    typeof item.priceLabel === "string" &&
+    typeof item.image === "string" &&
+    isStringArray(item.benefits) &&
+    typeof item.duration === "string" &&
+    typeof item.sessions === "string" &&
+    typeof item.downtime === "string" &&
+    typeof item.categorySlug === "string" &&
+    typeof item.categoryName === "string" &&
+    typeof item.groupSlug === "string" &&
+    typeof item.groupName === "string" &&
+    typeof item.isAvailable === "boolean" &&
+    typeof item.sortOrder === "number" &&
+    typeof item.createdAt === "string" &&
+    typeof item.updatedAt === "string",
+  );
+}
 
 function splitLines(value: string) {
   return value.split("\n").map((line) => line.trim()).filter(Boolean);
@@ -33,7 +60,12 @@ function Icon({ children }: { children: React.ReactNode }) {
 }
 
 export default function TreatmentsWorkspace({ initialTreatments }: Props) {
-  const [items, setItems] = useState(initialTreatments);
+  const [items, setItems, , storageError] = useAdminLocalStorage(
+    STORAGE_KEY,
+    initialTreatments,
+    "Treatment changes",
+    isManagedTreatments,
+  );
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "available" | "unavailable">("all");
@@ -133,6 +165,7 @@ export default function TreatmentsWorkspace({ initialTreatments }: Props) {
   return (
     <main className="min-h-screen bg-[#FFFCF3] px-5 pb-16 pt-7 text-[#4C5534] sm:px-8 lg:px-10 lg:pt-8">
       <div className="mx-auto max-w-[1460px]">
+        {storageError && <p role="alert" className="mb-4 rounded-xl border border-[#9a4d42]/20 bg-[#f7e9e5] px-4 py-3 font-montserrat text-[10px] text-[#8d4a40]">{storageError}</p>}
         <header className="rounded-[22px] border border-[#80755F]/15 bg-[#F1EBDD] px-6 py-6 sm:px-8">
           <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">Website management</p>
           <h1 className="mt-2 font-seasons text-[clamp(2.2rem,4vw,3.2rem)] leading-none text-[#4C5534]">Treatments</h1>

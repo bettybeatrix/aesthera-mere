@@ -5,7 +5,7 @@ import type { DoctorProfile } from "@/types/doctor";
  * This adapter is intentionally isolated so it can later be replaced with
  * Supabase queries without changing the admin UI or DoctorProfile contract.
  *
- * Current limitation: updates made in the admin prototype are in-memory only.
+ * Admin editor changes persist in the current browser only and do not update this public seed.
  */
 const DEFAULT_WEEKLY_SCHEDULE = [
   { day: "Monday", enabled: true, startTime: "09:00", endTime: "17:00" },

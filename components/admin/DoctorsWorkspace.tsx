@@ -4,6 +4,7 @@ import Image from "next/image";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { DoctorProfile, DoctorProfileInput } from "@/types/doctor";
+import { isRecord, isStringArray, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
 type Props = { initialDoctors: DoctorProfile[] };
 
@@ -23,6 +24,37 @@ const emptyForm: DoctorProfileInput = {
   weeklySchedule: [],
   sortOrder: 99,
 };
+const STORAGE_KEY = "aesthera-admin-doctors-v1";
+
+function isDoctorProfiles(value: unknown): value is DoctorProfile[] {
+  return Array.isArray(value) && value.every((item) =>
+    isRecord(item) &&
+    typeof item.id === "string" &&
+    typeof item.slug === "string" &&
+    typeof item.name === "string" &&
+    typeof item.shortName === "string" &&
+    typeof item.title === "string" &&
+    typeof item.tagline === "string" &&
+    typeof item.image === "string" &&
+    isStringArray(item.biography) &&
+    isStringArray(item.expertise) &&
+    isStringArray(item.credentials) &&
+    isStringArray(item.affiliations) &&
+    (typeof item.leaveStartDate === "string" || item.leaveStartDate === null) &&
+    (typeof item.leaveEndDate === "string" || item.leaveEndDate === null) &&
+    Array.isArray(item.weeklySchedule) &&
+    item.weeklySchedule.every((day) =>
+      isRecord(day) &&
+      typeof day.day === "string" &&
+      typeof day.enabled === "boolean" &&
+      typeof day.startTime === "string" &&
+      typeof day.endTime === "string",
+    ) &&
+    typeof item.sortOrder === "number" &&
+    typeof item.createdAt === "string" &&
+    typeof item.updatedAt === "string",
+  );
+}
 
 function Icon({ children }: { children: React.ReactNode }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">{children}</svg>;
@@ -37,7 +69,12 @@ function parseLines(value: string) {
 }
 
 export default function DoctorsWorkspace({ initialDoctors }: Props) {
-  const [doctors, setDoctors] = useState(initialDoctors);
+  const [doctors, setDoctors, , storageError] = useAdminLocalStorage(
+    STORAGE_KEY,
+    initialDoctors,
+    "Doctor changes",
+    isDoctorProfiles,
+  );
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "available" | "on-leave">("all");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -213,6 +250,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
         </div>
       </header>
       <div className="mx-auto max-w-[1280px] px-6 pt-7 md:px-10">
+        {storageError && <p role="alert" className="mb-4 rounded-xl border border-[#9a4d42]/20 bg-[#f7e9e5] px-4 py-3 font-montserrat text-[10px] text-[#8d4a40]">{storageError}</p>}
 
         <section className="mt-6 grid grid-cols-4 gap-3" aria-label="Doctor profile summary">
           {[["Total profiles", doctors.length], ["Available", doctors.filter((doctor) => !isDoctorOnLeave(doctor)).length], ["On leave", doctors.filter((doctor) => isDoctorOnLeave(doctor)).length]].map(([label, value]) => (
