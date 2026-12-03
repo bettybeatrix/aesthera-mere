@@ -15,6 +15,7 @@ type Appointment = {
 type IconProps = SVGProps<SVGSVGElement>;
 
 const STORAGE_KEY = APPOINTMENTS_STORAGE_KEY;
+const SAMPLE_BOOKINGS_VERSION_KEY = "aesthera-admin-bookings-seed-v2";
 const statusStyles: Record<AppointmentStatus, string> = {
   Pending: "bg-[#f3eadb] text-[#85683d]", Confirmed: "bg-[#e7efe5] text-[#4d6e54]",
   Completed: "bg-[#e3e9ed] text-[#4d6471]", Cancelled: "bg-[#eee9e6] text-[#776b65]",
@@ -23,13 +24,25 @@ const avatarStyles = ["bg-[#dde8dc] text-[#426047]", "bg-[#e8ded1] text-[#755c47
 
 function manilaDateKey(date = new Date()) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(date); }
 const todayKey = manilaDateKey();
-const seedAppointments: Appointment[] = [
+const initialSeedAppointments: Appointment[] = [
   { id: "APT-1024", date: todayKey, time: "09:00", client: "Sofia Reyes", treatment: "Oxy Radiance Facial", type: "Treatment", doctor: "Dr. Raine", status: "Confirmed", source: "Website", phone: "+63 917 000 1024", email: "sofia@example.com", note: "Returning patient. Prefers a gentle extraction step." },
   { id: "APT-1025", date: todayKey, time: "10:30", client: "Bianca Lim", treatment: "Skin consultation", type: "Consultation", doctor: "Dr. Dan", status: "Confirmed", source: "Instagram", phone: "+63 917 000 1025", email: "bianca@example.com", note: "First visit. Interested in options for uneven skin tone." },
   { id: "APT-1026", date: todayKey, time: "13:00", client: "Mika Santos", treatment: "Thera JuveLook", type: "Treatment", doctor: "Dr. Raine", status: "Pending", source: "Website", phone: "+63 917 000 1026", email: "mika@example.com", note: "Awaiting confirmation of preferred treatment time." },
   { id: "APT-1027", date: todayKey, time: "14:30", client: "Claire Yu", treatment: "Ultraformer MPT", type: "Treatment", doctor: "Dr. Dan", status: "Confirmed", source: "Phone", phone: "+63 917 000 1027", email: "claire@example.com", note: "Consultation completed previously. Treatment plan on file." },
   { id: "APT-1028", date: todayKey, time: "16:00", client: "Andrea Cruz", treatment: "Aqua Reset Facial", type: "Treatment", doctor: "Dr. Raine", status: "Pending", source: "Walk-in", phone: "+63 917 000 1028", email: "andrea@example.com", note: "Requested a late-afternoon slot." },
 ];
+const addedSeedAppointments: Appointment[] = [
+  { id: "APT-1101", date: todayKey, time: "08:00", client: "Lara Tan", treatment: "Botox follow-up", type: "Consultation", doctor: "Dr. Dan", status: "Confirmed", source: "Phone", phone: "+63 917 000 1101", email: "lara@example.com", note: "Review treatment results and discuss the next session." },
+  { id: "APT-1102", date: todayKey, time: "11:30", client: "Sofia Reyes", treatment: "Hydrating facial", type: "Treatment", doctor: "Dr. Raine", status: "Completed", source: "Phone", phone: "+63 917 000 1024", email: "sofia@example.com", note: "Skin tolerated the treatment well." },
+  { id: "APT-1103", date: todayKey, time: "12:30", client: "Bianca Lim", treatment: "Skin consultation", type: "Consultation", doctor: "Dr. Dan", status: "Cancelled", source: "Website", phone: "+63 917 000 1025", email: "bianca@example.com", note: "Patient requested a new time." },
+  { id: "APT-1104", date: todayKey, time: "15:30", client: "Claire Yu", treatment: "Ultraformer MPT review", type: "Consultation", doctor: "Dr. Dan", status: "Confirmed", source: "Phone", phone: "+63 917 000 1027", email: "claire@example.com", note: "Review progress after the previous session." },
+  { id: "APT-1105", date: addDays(todayKey, 1), time: "09:30", client: "Andrea Cruz", treatment: "Aqua Reset Facial", type: "Treatment", doctor: "Dr. Raine", status: "Confirmed", source: "Website", phone: "+63 917 000 1028", email: "andrea@example.com", note: "Prefers a morning appointment." },
+  { id: "APT-1106", date: addDays(todayKey, 1), time: "11:00", client: "Lara Tan", treatment: "Botox consultation", type: "Consultation", doctor: "Dr. Dan", status: "Pending", source: "Phone", phone: "+63 917 000 1101", email: "lara@example.com", note: "Waiting for the patient to confirm availability." },
+  { id: "APT-1107", date: addDays(todayKey, 1), time: "14:00", client: "Mika Santos", treatment: "Thera JuveLook", type: "Treatment", doctor: "Dr. Raine", status: "Confirmed", source: "Website", phone: "+63 917 000 1026", email: "mika@example.com", note: "Follow-up photos are planned after treatment." },
+  { id: "APT-1108", date: addDays(todayKey, -1), time: "10:00", client: "Claire Yu", treatment: "Skin consultation", type: "Consultation", doctor: "Dr. Dan", status: "Completed", source: "Phone", phone: "+63 917 000 1027", email: "claire@example.com", note: "Reviewed the current treatment plan." },
+  { id: "APT-1109", date: addDays(todayKey, -1), time: "15:00", client: "Andrea Cruz", treatment: "Aqua Reset Facial", type: "Treatment", doctor: "Dr. Raine", status: "Completed", source: "Walk-in", phone: "+63 917 000 1028", email: "andrea@example.com", note: "Treatment completed without concerns." },
+];
+const seedAppointments = [...initialSeedAppointments, ...addedSeedAppointments];
 
 function Icon({ children, ...props }: IconProps) { return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" {...props}>{children}</svg>; }
 function initials(name: string) { return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "AP"; }
@@ -66,7 +79,21 @@ export default function AppointmentsWorkspace() {
     queueMicrotask(() => {
       try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
-        if (raw) setAppointments(linkPatientBookings((JSON.parse(raw) as Array<Partial<Appointment> & { patient?: string }>).map(normalizeAppointment)));
+        const parsed: unknown = raw ? JSON.parse(raw) : null;
+        const existing = Array.isArray(parsed)
+          ? (parsed as Array<Partial<Appointment> & { patient?: string }>).map(normalizeAppointment)
+          : seedAppointments;
+        const needsSeedUpdate = window.localStorage.getItem(SAMPLE_BOOKINGS_VERSION_KEY) !== "1";
+        const existingIds = new Set(existing.map((appointment) => appointment.id));
+        const appointmentsWithSeeds = needsSeedUpdate && raw
+          ? [...existing, ...addedSeedAppointments.filter((appointment) => !existingIds.has(appointment.id))]
+          : existing;
+        const linked = linkPatientBookings(appointmentsWithSeeds);
+        setAppointments(linked);
+        if (needsSeedUpdate) {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(linked));
+          window.localStorage.setItem(SAMPLE_BOOKINGS_VERSION_KEY, "1");
+        }
       } catch { /* Continue with sample data. */ }
       setHydrated(true);
     });
