@@ -8,6 +8,7 @@ import { BookingProvider } from "@/components/BookingProvider";
 import { TreatmentsMenuProvider } from "@/components/TreatmentsMenuProvider";
 import WebsiteAssistant from "@/components/WebsiteAssistant";
 import PageTransition from "@/components/PageTransition";
+import { getPublicBookingTreatments, getPublicTreatmentNavigation } from "@/lib/public-content";
 
 const montserrat = localFont({
   src: "../public/fonts/Montserrat-Latin.woff2",
@@ -38,7 +39,10 @@ export const metadata: Metadata = {
   description: "Explore personalized aesthetic treatments, clinic services, and consultations at Aesthera Mère.",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const [treatmentOptions, treatmentNavigation] = await Promise.all([
+    getPublicBookingTreatments(), getPublicTreatmentNavigation(),
+  ]);
   return (
     <html
       lang="en"
@@ -46,7 +50,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       data-scroll-behavior="smooth"
       className={`${montserrat.variable} ${seasons.variable} ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-screen flex flex-col"><BookingProvider><TreatmentsMenuProvider><PageTransition>{children}</PageTransition><Suspense fallback={null}><WebsiteAssistant /></Suspense></TreatmentsMenuProvider></BookingProvider></body>
+      <body className="min-h-screen flex flex-col"><BookingProvider treatmentOptions={treatmentOptions}><TreatmentsMenuProvider categories={treatmentNavigation}><PageTransition>{children}</PageTransition><Suspense fallback={null}><WebsiteAssistant /></Suspense></TreatmentsMenuProvider></BookingProvider></body>
     </html>
   );
 }

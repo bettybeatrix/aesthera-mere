@@ -192,11 +192,6 @@ body > main {
   animation-delay: 200ms;
 }
 
-@keyframes publicRouteEnter {
-  from { opacity: 0; transform: translate3d(0, 8px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-
 @keyframes publicTitleReveal {
   from {
     opacity: 0;
@@ -208,8 +203,27 @@ body > main {
   }
 }
 
-.public-route-shell {
-  animation: publicRouteEnter 340ms var(--ease-interactive) both;
+/* Keep the page shell visible while the route content changes. */
+::view-transition-old(.public-page),
+::view-transition-old(.admin-page) {
+  animation: 150ms ease-in both fade-out;
+}
+
+::view-transition-new(.public-page),
+::view-transition-new(.admin-page) {
+  animation: 200ms ease-out both fade-in;
+}
+
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.public-page),
+  ::view-transition-new(.public-page),
+  ::view-transition-old(.admin-page),
+  ::view-transition-new(.admin-page) {
+    animation: none;
+  }
 }
 
 .public-route-shell h1,

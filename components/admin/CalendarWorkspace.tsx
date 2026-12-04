@@ -4,16 +4,16 @@ import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode, type SVGProps } from "react";
 import AppointmentEditor from "@/components/admin/AppointmentEditor";
-import { APPOINTMENTS_CHANGE_EVENT, APPOINTMENTS_STORAGE_KEY, linkPatientBookings } from "@/components/admin/patientLinks";
+import { linkPatientBookings } from "@/components/admin/patientLinks";
+import { listAppointmentRecords, saveAppointmentRecords } from "@/lib/appointment-data";
 import { recordAdminAuditEntries, type NewAdminAuditEntry } from "@/lib/admin-audit";
+import type { AppointmentCore, AppointmentStatus } from "@/types/clinic";
 
 type IconProps = SVGProps<SVGSVGElement>;
 type CalendarView = "day" | "week" | "month" | "year";
-type AppointmentStatus = "Pending" | "Confirmed" | "Completed" | "Cancelled";
-type StoredAppointment = { id: string; patientId?: string; date?: string; time: string; endTime?: string; client: string; treatment: string; doctor: string; status: AppointmentStatus; [key: string]: unknown };
+type StoredAppointment = AppointmentCore & { endTime?: string; [key: string]: unknown };
 type CalendarItem = { id: string; date: string; start: number; duration: number; patient: string; treatment: string; doctor: string; status: AppointmentStatus };
 
-const STORAGE_KEY = APPOINTMENTS_STORAGE_KEY;
 const doctors = ["All doctors", "Dr. Raine", "Dr. Dan", "Dr. Ian", "Non-doctor"];
 const hours = Array.from({ length: 10 }, (_, index) => index + 8);
 const today = dateKey(new Date());
@@ -52,13 +52,10 @@ export default function CalendarWorkspace() {
   const [formOpen, setFormOpen] = useState(false);
   const [notice, setNotice] = useState("");
 
-  useEffect(() => { queueMicrotask(() => { try { const raw = window.localStorage.getItem(STORAGE_KEY); if (raw) setAppointments(linkPatientBookings(JSON.parse(raw) as StoredAppointment[])); } catch { /* Use samples. */ } setHydrated(true); }); }, []);
+  useEffect(() => { queueMicrotask(() => { void (async () => { try { const saved = await listAppointmentRecords(); if (saved) setAppointments(linkPatientBookings(saved as StoredAppointment[])); } catch { /* Use samples. */ } setHydrated(true); })(); }); }, []);
   useEffect(() => {
     if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appointments));
-      window.dispatchEvent(new Event(APPOINTMENTS_CHANGE_EVENT));
-    } catch { /* Current session remains usable. */ }
+    void saveAppointmentRecords(appointments).catch(() => { /* Current session remains usable. */ });
   }, [appointments, hydrated]);
   useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(""), 2500); return () => window.clearTimeout(timer); }, [notice]);
 

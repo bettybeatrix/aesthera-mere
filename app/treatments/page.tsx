@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
 import TreatmentSubcategoryCard from "@/components/TreatmentSubcategoryCard";
-import { getTreatmentCategory, treatmentCategories } from "@/data/treatments";
+import { getPublicTreatmentCategories } from "@/lib/public-content";
 
 export const metadata: Metadata = {
   title: "Treatments | Aesthera Mère",
@@ -33,8 +33,9 @@ async function TreatmentsContent({
   searchParams: Promise<{ category?: string | string[] }>;
 }) {
   const value = (await searchParams).category;
+  const treatmentCategories = await getPublicTreatmentCategories();
   const requestedSlug = Array.isArray(value) ? value[0] : value;
-  const activeCategory = requestedSlug ? getTreatmentCategory(requestedSlug) : undefined;
+  const activeCategory = requestedSlug ? treatmentCategories.find((category) => category.slug === requestedSlug) : undefined;
   const visibleCategories = activeCategory ? [activeCategory] : treatmentCategories;
   const visibleGroups = visibleCategories.flatMap((category) =>
     category.groups.map((group) => ({ category, group })),

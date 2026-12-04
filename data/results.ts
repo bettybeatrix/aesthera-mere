@@ -22,8 +22,8 @@ import juvelookAfter from "@/public/images/results/photos/juvelook-after.webp";
 export const resultsSource = "https://www.canva.com/design/DAHbd0CCIT8/fpu1wCdH52TcnZ8J5yXveg/edit";
 
 export type ResultPhoto = {
-  before: StaticImageData;
-  after: StaticImageData;
+  before: string | StaticImageData;
+  after: string | StaticImageData;
   view: string;
   layout?: "stacked";
 };

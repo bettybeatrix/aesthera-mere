@@ -3,28 +3,15 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, type SVGProps } from "react";
 import AdminSelect from "@/components/admin/AdminSelect";
-import { APPOINTMENTS_STORAGE_KEY, linkPatientBookings, type PatientLinkedBooking } from "@/components/admin/patientLinks";
+import { APPOINTMENTS_CHANGE_EVENT, linkPatientBookings, type PatientLinkedBooking } from "@/components/admin/patientLinks";
+import { listAppointmentRecords } from "@/lib/appointment-data";
 import { recordAdminAuditEntries } from "@/lib/admin-audit";
+import type { PatientRecord, VisitRecord } from "@/types/clinic";
 
 type IconProps = SVGProps<SVGSVGElement>;
-type Patient = {
-  id: string;
-  name: string;
-  initials: string;
-  phone: string;
-  email: string;
-  birthday: string;
-  firstVisit: string;
-  lastVisit: string;
-  visits: number;
-  status: "Active" | "New" | "Inactive";
-  source: string;
-  treatment: string;
-  doctor: string;
-  notes: string;
-};
+type Patient = PatientRecord;
 type Booking = PatientLinkedBooking & { date?: string; time?: string; treatment?: string; doctor?: string; source?: string; note?: string; status?: string };
-type Visit = { date: string; treatment: string; doctor: string; bookingId?: string };
+type Visit = VisitRecord;
 
 const initialPatients: Patient[] = [
   { id: "PAT-1001", name: "Sofia Reyes", initials: "SR", phone: "+63 917 410 2381", email: "sofia.reyes@example.com", birthday: "June 14, 1994", firstVisit: "August 12, 2026", lastVisit: "November 23, 2026", visits: 5, status: "Active", source: "Instagram", treatment: "Oxy Radiance Facial", doctor: "Dr. Raine", notes: "Prefers afternoon appointments. Sensitive skin noted during consultation." },
@@ -134,15 +121,15 @@ export default function PatientsWorkspace() {
   const [tab, setTab] = useState<"overview" | "history" | "documents">("overview");
   const [auditWarning, setAuditWarning] = useState("");
   useEffect(() => {
-    const load = () => {
+    const load = () => { void (async () => {
       try {
-        const raw = window.localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
-        if (raw) {
-          const parsed: unknown = JSON.parse(raw);
-          setBookings(Array.isArray(parsed) ? linkPatientBookings(parsed.filter((item): item is Booking => item && typeof item.id === "string" && typeof item.client === "string")) : []);
-        }
+        const records = await listAppointmentRecords();
+        if (records) setBookings(linkPatientBookings(records.filter((item): item is Booking =>
+          typeof item === "object" && item !== null && "id" in item && "client" in item &&
+          typeof item.id === "string" && typeof item.client === "string"
+        )));
       } catch { setBookings([]); }
-    };
+    })(); };
     queueMicrotask(load);
     const selectFromHash = () => {
       const id = decodeURIComponent(window.location.hash.slice(1));
@@ -162,8 +149,9 @@ export default function PatientsWorkspace() {
     };
     queueMicrotask(selectFromHash);
     window.addEventListener("storage", load);
+    window.addEventListener(APPOINTMENTS_CHANGE_EVENT, load);
     window.addEventListener("hashchange", selectFromHash);
-    return () => { window.removeEventListener("storage", load); window.removeEventListener("hashchange", selectFromHash); };
+    return () => { window.removeEventListener("storage", load); window.removeEventListener(APPOINTMENTS_CHANGE_EVENT, load); window.removeEventListener("hashchange", selectFromHash); };
   }, []);
   const patients = useMemo(() => patientsFromBookings(bookings), [bookings]);
   const visible = useMemo(() => {

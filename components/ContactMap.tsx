@@ -8,10 +8,7 @@ import {
   type CookieConsent,
 } from "@/lib/cookieConsent";
 
-const MAP_EMBED_URL =
-  "https://www.google.com/maps?q=14.5705298,121.0519195&z=16&output=embed";
-
-export default function ContactMap() {
+export default function ContactMap({ embedUrl }: { embedUrl: string }) {
   const [consent, setConsent] = useState<CookieConsent>(null);
   const [ready, setReady] = useState(false);
   const [loadOnce, setLoadOnce] = useState(false);
@@ -45,7 +42,7 @@ export default function ContactMap() {
     return (
       <iframe
         title="Map to Aesthera Mère Beauty Creations"
-        src={MAP_EMBED_URL}
+        src={embedUrl}
         loading="lazy"
         referrerPolicy="no-referrer-when-downgrade"
         className="min-h-[340px] w-full border-0 md:min-h-[440px]"

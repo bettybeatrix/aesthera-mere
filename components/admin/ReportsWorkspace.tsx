@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { ReportAppointmentStatus } from "@/types/clinic";
+import { APPOINTMENTS_CHANGE_EVENT, listAppointmentRecords } from "@/lib/appointment-data";
 
-type ReportStatus = "Pending" | "Confirmed" | "Completed" | "Cancelled" | "No-show" | "Other";
+type ReportStatus = ReportAppointmentStatus;
 type Dimension = "Treatment" | "Doctor" | "Source";
 type DateRange = "30 days" | "90 days" | "All time";
 type ExportFormat = "excel" | "pdf";
@@ -19,7 +21,6 @@ type Appointment = {
 };
 type Group = { label: string; count: number };
 
-const STORAGE_KEY = "aesthera-admin-overview-appointments-v1";
 const PAGE_SIZE = 8;
 const dimensions: Dimension[] = ["Treatment", "Doctor", "Source"];
 const statuses = ["All statuses", "Pending", "Confirmed", "Completed", "Cancelled", "No-show", "Other"] as const;
@@ -65,11 +66,9 @@ function normalizeAppointment(value: unknown, index: number, today: string): App
   };
 }
 
-function readAppointments(today: string) {
-  const raw = window.localStorage.getItem(STORAGE_KEY);
-  if (!raw) return { appointments: [] as Appointment[], skipped: 0 };
-  const parsed: unknown = JSON.parse(raw);
-  if (!Array.isArray(parsed)) throw new Error("Saved booking data is not in the expected format.");
+async function readAppointments(today: string) {
+  const parsed = await listAppointmentRecords();
+  if (!parsed) return { appointments: [] as Appointment[], skipped: 0 };
   const normalized = parsed.map((item, index) => normalizeAppointment(item, index, today));
   const appointments = normalized.filter((item): item is Appointment => item !== null);
   return { appointments, skipped: normalized.length - appointments.length };
@@ -140,10 +139,10 @@ export default function ReportsWorkspace() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    function refresh() {
+    function refresh() { void (async () => {
       try {
         const reportToday = manilaToday();
-        const result = readAppointments(reportToday);
+        const result = await readAppointments(reportToday);
         setAppointments(result.appointments);
         setToday(reportToday);
         setSkippedCount(result.skipped);
@@ -154,13 +153,15 @@ export default function ReportsWorkspace() {
       } finally {
         setHydrated(true);
       }
-    }
+    })(); }
 
     refresh();
     window.addEventListener("storage", refresh);
+    window.addEventListener(APPOINTMENTS_CHANGE_EVENT, refresh);
     window.addEventListener("focus", refresh);
     return () => {
       window.removeEventListener("storage", refresh);
+      window.removeEventListener(APPOINTMENTS_CHANGE_EVENT, refresh);
       window.removeEventListener("focus", refresh);
     };
   }, []);

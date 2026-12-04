@@ -1,13 +1,9 @@
-export const APPOINTMENTS_STORAGE_KEY = "aesthera-admin-overview-appointments-v1";
-export const APPOINTMENTS_CHANGE_EVENT = "aesthera-admin-appointments-change";
+import type { AppointmentCore, AppointmentRecord } from "@/types/clinic";
 
-export type PatientLinkedBooking = {
-  id: string;
-  client: string;
-  patientId?: string;
-  email?: string;
-  phone?: string;
-};
+export { APPOINTMENTS_STORAGE_KEY, APPOINTMENTS_CHANGE_EVENT } from "@/lib/appointment-data";
+
+export type PatientLinkedBooking = Pick<AppointmentCore, "id" | "client" | "patientId"> &
+  Partial<Pick<AppointmentRecord, "email" | "phone">>;
 
 const samplePatientIds: Record<string, string> = {
   "sofia reyes": "PAT-1001",

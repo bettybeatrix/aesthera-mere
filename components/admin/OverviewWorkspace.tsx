@@ -4,16 +4,17 @@ import Link from "next/link";
 import { ChevronRightIcon } from "@/components/Icons";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode, type SVGProps } from "react";
 import AppointmentEditor from "@/components/admin/AppointmentEditor";
-import { APPOINTMENTS_CHANGE_EVENT, APPOINTMENTS_STORAGE_KEY, linkPatientBookings } from "@/components/admin/patientLinks";
+import { linkPatientBookings } from "@/components/admin/patientLinks";
+import { listAppointmentRecords, saveAppointmentRecords } from "@/lib/appointment-data";
 import { recordAdminAuditEntries, type NewAdminAuditEntry } from "@/lib/admin-audit";
+import type { AppointmentCore } from "@/types/clinic";
 
 type Status = "Pending" | "Confirmed" | "Completed";
-type Appointment = { id: string; patientId?: string; date?: string; time: string; client: string; treatment: string; doctor: string; status: Status; [key: string]: unknown };
+type Appointment = Omit<AppointmentCore, "status"> & { status: Status; [key: string]: unknown };
 type PromoSummary = { id: string; title: string; badge: string };
 type Props = { treatmentCount: number; categoryCount: number; resultCount: number; promos: PromoSummary[]; promoCount: number };
 type IconProps = SVGProps<SVGSVGElement>;
 
-const STORAGE_KEY = APPOINTMENTS_STORAGE_KEY;
 const seedAppointments: Appointment[] = [
   { id: "APT-1024", time: "09:00", client: "Sofia Reyes", treatment: "Oxy Radiance Facial", doctor: "Dr. Raine", status: "Confirmed" },
   { id: "APT-1025", time: "10:30", client: "Bianca Lim", treatment: "Skin consultation", doctor: "Dr. Dan", status: "Confirmed" },
@@ -54,21 +55,18 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    queueMicrotask(() => {
+    queueMicrotask(() => { void (async () => {
       try {
-        const saved = window.localStorage.getItem(STORAGE_KEY);
-        if (saved) setAppointments(linkPatientBookings(JSON.parse(saved) as Appointment[]));
+        const saved = await listAppointmentRecords();
+        if (saved) setAppointments(linkPatientBookings(saved as Appointment[]));
       } catch { /* Keep the sample schedule when browser storage is unavailable. */ }
       setHydrated(true);
-    });
+    })(); });
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appointments));
-      window.dispatchEvent(new Event(APPOINTMENTS_CHANGE_EVENT));
-    } catch { /* The overview still works for the current session without storage. */ }
+    void saveAppointmentRecords(appointments).catch(() => { /* The overview still works for the current session without storage. */ });
   }, [appointments, hydrated]);
 
   useEffect(() => {

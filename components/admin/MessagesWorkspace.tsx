@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { APPOINTMENTS_STORAGE_KEY } from "@/components/admin/patientLinks";
+import { APPOINTMENTS_CHANGE_EVENT, listAppointmentRecords } from "@/lib/appointment-data";
 import { recordAdminAuditEntries } from "@/lib/admin-audit";
 
 type Channel = "Email" | "SMS";
@@ -95,10 +95,9 @@ function parseSavedArray(raw: string, label: string): unknown[] {
   return parsed;
 }
 
-function readRecipients(): Recipient[] {
-  const raw = window.localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
-  if (!raw) return sampleRecipients;
-  const bookings = parseSavedArray(raw, "booking records");
+async function readRecipients(): Promise<Recipient[]> {
+  const bookings = await listAppointmentRecords();
+  if (!bookings) return sampleRecipients;
   const recipients = bookings.flatMap((item) => {
     if (!isRecord(item) || typeof item.id !== "string" || typeof item.client !== "string") return [];
     return [{
@@ -153,7 +152,7 @@ export default function MessagesWorkspace() {
   const [storageError, setStorageError] = useState("");
 
   useEffect(() => {
-    function loadSavedData() {
+    function loadSavedData() { void (async () => {
       try {
         const savedTemplates = window.localStorage.getItem(TEMPLATES_STORAGE_KEY);
         const loadedTemplates = savedTemplates
@@ -171,18 +170,19 @@ export default function MessagesWorkspace() {
 
         setDraftTemplates(validTemplates);
         setHistory(validHistory);
-        const loadedRecipients = readRecipients();
+        const loadedRecipients = await readRecipients();
         setRecipients(loadedRecipients);
         setRecipientId((current) => loadedRecipients.some((recipient) => recipient.id === current) ? current : loadedRecipients[0].id);
         setStorageError("");
       } catch (error) {
         setStorageError(getErrorMessage(error));
       }
-    }
+    })(); }
 
     loadSavedData();
     window.addEventListener("storage", loadSavedData);
-    return () => window.removeEventListener("storage", loadSavedData);
+    window.addEventListener(APPOINTMENTS_CHANGE_EVENT, loadSavedData);
+    return () => { window.removeEventListener("storage", loadSavedData); window.removeEventListener(APPOINTMENTS_CHANGE_EVENT, loadSavedData); };
   }, []);
 
   const recipient = recipients.find((item) => item.id === recipientId) ?? recipients[0];

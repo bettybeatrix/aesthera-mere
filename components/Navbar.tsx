@@ -9,7 +9,6 @@ import TreatmentsMegaMenu from "@/components/TreatmentsMegaMenu";
 import BookingTrigger from "@/components/BookingTrigger";
 import { useTreatmentsMenu } from "@/components/TreatmentsMenuProvider";
 import { ChevronRightIcon } from "@/components/Icons";
-import { treatmentCategories as treatmentCatalog } from "@/data/treatments";
 
 const navLinks = [
   { name: "Home", href: "/" },
@@ -21,13 +20,6 @@ const navLinks = [
   { name: "FAQs", href: "/faq" },
   { name: "Contact", href: "/contact" },
 ];
-
-const treatmentCategories = treatmentCatalog.map((category) => ({
-  title: category.name,
-  slug: category.slug,
-  items: category.groups.map((group) => ({ title: group.title, slug: group.slug })),
-}));
-
 
 function MenuIcon({ open }: { open: boolean }) {
   return open ? (
@@ -134,7 +126,7 @@ function MobileNavigation({ pathname, onClose, onTreatments }: { pathname: strin
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const { treatmentsOpen, setTreatmentsOpen } = useTreatmentsMenu();
+  const { treatmentsOpen, setTreatmentsOpen, categories: treatmentCategories } = useTreatmentsMenu();
   const treatmentsTriggerRef = useRef<HTMLButtonElement>(null);
   const treatmentsMenuRef = useRef<HTMLDivElement>(null);
 

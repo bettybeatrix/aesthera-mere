@@ -4,35 +4,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronRightIcon } from "@/components/Icons";
+import type { HomeDoctor } from "@/data/doctor-page";
 
-const doctors = [
-  {
-    id: "dr-dan",
-    name: "Dr. Dan",
-    specialty: "Aesthetic Physician",
-    credentials:
-      "Specializes in facial injectables, skin boosters, biostimulators, and thread lifting.",
-    image: "/images/doctors/dr-dan.png",
-  },
-  {
-    id: "dr-raine",
-    name: "Dr. Raine",
-    specialty: "Aesthetic Physician",
-    credentials:
-      "Focuses on personalized treatments for skin concerns, injectables, dermal fillers, and skin rejuvenation.",
-    image: "/images/doctors/dr-raine.png",
-  },
-  {
-    id: "dr-ian",
-    name: "Dr. Ian",
-    specialty: "Aesthetic Physician",
-    credentials:
-      "Fellowship training in cosmetic surgery, with expertise in injectables, regenerative treatments, and aesthetic devices.",
-    image: "/images/doctors/dr_ian.png",
-  },
-];
-
-export default function MeetOurDoctors() {
+export default function MeetOurDoctors({ doctors }: { doctors: HomeDoctor[] }) {
   return (
     <section
       id="our-doctors"

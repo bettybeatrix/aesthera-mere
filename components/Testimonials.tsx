@@ -3,7 +3,7 @@
 
 import { useState, type CSSProperties } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, StarIcon } from "@/components/Icons";
-import { featuredTestimonials, supportingTestimonials } from "@/data/testimonials";
+import type { TestimonialRecord } from "@/types/testimonial";
 
 const GOOGLE_REVIEWS_URL =
   "https://www.google.com/search?q=aesthera+mere+beauty+creations&sca_esv=9c0ea2fc79e91fa8&biw=1536&bih=695&sxsrf=AKL5yDh4Yw6YgVbTwB9yTzPXpWWkAP_DBg%3A1794556159209&ei=_8D2ariwDPW3rfcP75nWmQ4&uact=5&oq=aesthera+mere+beauty+creations&gs_lp=Egxnd3Mtd2l6LXNlcnAiHmFlc3RoZXJhIG1lcmUgYmVhdXR5IGNyZWF0aW9uczIEECMYJzIHECMY8AUYJzILEC4YgAQYxwEYrwEyBhAAGBYYHjIGEAAYFhgeMgIQJjILEAAYgAQYigUYhgMyCxAAGIAEGIoFGIYDMgsQABiABBiKBRiGAzIFEAAY7wVIwAJQL1gvcAF4AJABAJgBjAGgAYwBqgEDMC4xuAEDyAEA-AEBmAIBoAKRAZgDAIgGAZIHAzAuMaAHjguyBwMwLjG4B5EBwgcDMi0xyAcDgAgB&sclient=gws-wiz-serp#lrd=0x3397c9ff0d4effff:0x8f90fb8a8325a1c2,1,,,,";
@@ -30,7 +30,10 @@ function reviewMotionStyle(
   };
 }
 
-export default function Testimonials() {
+export default function Testimonials({ featuredTestimonials, supportingTestimonials }: {
+  featuredTestimonials: TestimonialRecord[];
+  supportingTestimonials: TestimonialRecord[];
+}) {
   const [active, setActive] = useState(0);
   const [supportingOffset, setSupportingOffset] = useState(0);
 

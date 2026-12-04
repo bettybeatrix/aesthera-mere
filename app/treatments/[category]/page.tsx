@@ -3,17 +3,17 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import TreatmentCategoryPage from "@/components/TreatmentCategoryPage";
 import TreatmentRouteFallback from "@/components/TreatmentRouteFallback";
-import { getTreatmentCategory, treatmentCategories } from "@/data/treatments";
+import { getPublicTreatmentCategories, getPublicTreatmentCategory } from "@/lib/public-content";
 
 type Props = PageProps<"/treatments/[category]">;
 
-export function generateStaticParams() {
-  return treatmentCategories.map((category) => ({ category: category.slug }));
+export async function generateStaticParams() {
+  return (await getPublicTreatmentCategories()).map((category) => ({ category: category.slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { category: slug } = await params;
-  const category = getTreatmentCategory(slug);
+  const category = await getPublicTreatmentCategory(slug);
   if (!category) return {};
   return {
     title: `${category.name} Treatments | Aesthera Mère`,
@@ -31,7 +31,7 @@ export default function CategoryPage({ params }: Props) {
 
 async function CategoryContent({ params }: Pick<Props, "params">) {
   const { category: slug } = await params;
-  const category = getTreatmentCategory(slug);
+  const category = await getPublicTreatmentCategory(slug);
   if (!category) notFound();
   return <TreatmentCategoryPage category={category} />;
 }

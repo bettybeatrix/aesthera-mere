@@ -3,12 +3,12 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import TreatmentListingPage from "@/components/TreatmentListingPage";
 import TreatmentRouteFallback from "@/components/TreatmentRouteFallback";
-import { getTreatmentGroup, treatmentCategories } from "@/data/treatments";
+import { getPublicTreatmentCategories, getPublicTreatmentGroup } from "@/lib/public-content";
 
 type Props = PageProps<"/treatments/[category]/[subcategory]">;
 
-export function generateStaticParams() {
-  return treatmentCategories.flatMap((category) =>
+export async function generateStaticParams() {
+  return (await getPublicTreatmentCategories()).flatMap((category) =>
     category.groups.map((group) => ({
       category: category.slug,
       subcategory: group.slug,
@@ -18,7 +18,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { category: categorySlug, subcategory } = await params;
-  const result = getTreatmentGroup(categorySlug, subcategory);
+  const result = await getPublicTreatmentGroup(categorySlug, subcategory);
   if (!result) return {};
   return {
     title: `${result.group.title} | Aesthera Mère`,
@@ -39,7 +39,7 @@ async function SubcategoryContent({ params }: Pick<Props, "params">) {
   if (categorySlug === "skin-radiance" && (subcategory === "premium-facials" || subcategory === "elite-facials")) {
     redirect("/treatments/skin-radiance/premium-elite-facials");
   }
-  const result = getTreatmentGroup(categorySlug, subcategory);
+  const result = await getPublicTreatmentGroup(categorySlug, subcategory);
   if (!result) notFound();
   return <TreatmentListingPage category={result.category} group={result.group} />;
 }

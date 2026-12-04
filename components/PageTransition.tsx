@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { ViewTransition, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import MotionObserver from "@/components/MotionObserver";
 
@@ -10,7 +10,6 @@ export default function PageTransition({ children }: { children: ReactNode }) {
 
   return (
     <div
-      key={admin ? "admin" : pathname}
       className={
         admin
           ? "contents"
@@ -20,7 +19,9 @@ export default function PageTransition({ children }: { children: ReactNode }) {
       }
     >
       {!admin && <MotionObserver />}
-      {children}
+      <ViewTransition default={admin ? "admin-page" : "public-page"}>
+        {children}
+      </ViewTransition>
     </div>
   );
 }

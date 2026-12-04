@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import BookingTrigger from "@/components/BookingTrigger";
-import { FAQ_CATEGORIES, FAQ_ITEMS, type FAQCategory } from "./faqData";
+import { FAQ_CATEGORIES, type FAQCategory, type FAQItem } from "./faqData";
 
 function SearchIcon() {
   return (
@@ -21,7 +21,7 @@ function ChevronIcon({ open }: { open: boolean }) {
   );
 }
 
-export default function FAQContent() {
+export default function FAQContent({ items }: { items: FAQItem[] }) {
   const [activeCategory, setActiveCategory] = useState<FAQCategory | "All">("All");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -30,7 +30,7 @@ export default function FAQContent() {
   const visibleFAQs = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    return FAQ_ITEMS.filter((item) => {
+    return items.filter((item) => {
       const matchesCategory = activeCategory === "All" || item.category === activeCategory;
       const matchesSearch =
         !query ||
@@ -40,7 +40,7 @@ export default function FAQContent() {
 
       return matchesCategory && matchesSearch;
     });
-  }, [activeCategory, search]);
+  }, [activeCategory, search, items]);
 
   function chooseCategory(category: FAQCategory | "All") {
     setActiveCategory(category);

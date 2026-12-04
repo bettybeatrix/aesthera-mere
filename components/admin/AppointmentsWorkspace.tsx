@@ -3,18 +3,14 @@
 import { useEffect, useMemo, useState, type FormEvent, type SVGProps } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import AppointmentEditor from "@/components/admin/AppointmentEditor";
-import { APPOINTMENTS_CHANGE_EVENT, APPOINTMENTS_STORAGE_KEY, linkPatientBookings } from "@/components/admin/patientLinks";
+import { linkPatientBookings } from "@/components/admin/patientLinks";
+import { listAppointmentRecords, saveAppointmentRecords } from "@/lib/appointment-data";
 import { recordAdminAuditEntries, type NewAdminAuditEntry } from "@/lib/admin-audit";
+import type { AppointmentRecord, AppointmentStatus } from "@/types/clinic";
 
-type AppointmentStatus = "Pending" | "Confirmed" | "Completed" | "Cancelled";
-type Appointment = {
-  id: string; patientId?: string; date: string; time: string; client: string;
-  treatment: string; type: "Consultation" | "Treatment"; doctor: string;
-  status: AppointmentStatus; source: string; phone: string; email: string; note: string;
-};
+type Appointment = AppointmentRecord;
 type IconProps = SVGProps<SVGSVGElement>;
 
-const STORAGE_KEY = APPOINTMENTS_STORAGE_KEY;
 const SAMPLE_BOOKINGS_VERSION_KEY = "aesthera-admin-bookings-seed-v2";
 const statusStyles: Record<AppointmentStatus, string> = {
   Pending: "bg-[#f3eadb] text-[#85683d]", Confirmed: "bg-[#e7efe5] text-[#4d6e54]",
@@ -76,27 +72,26 @@ export default function AppointmentsWorkspace() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    queueMicrotask(() => {
+    queueMicrotask(() => { void (async () => {
       try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
-        const parsed: unknown = raw ? JSON.parse(raw) : null;
-        const existing = Array.isArray(parsed)
-          ? (parsed as Array<Partial<Appointment> & { patient?: string }>).map(normalizeAppointment)
+        const saved = await listAppointmentRecords();
+        const existing = saved
+          ? (saved as Array<Partial<Appointment> & { patient?: string }>).map(normalizeAppointment)
           : seedAppointments;
         const needsSeedUpdate = window.localStorage.getItem(SAMPLE_BOOKINGS_VERSION_KEY) !== "1";
         const existingIds = new Set(existing.map((appointment) => appointment.id));
-        const appointmentsWithSeeds = needsSeedUpdate && raw
+        const appointmentsWithSeeds = needsSeedUpdate && saved
           ? [...existing, ...addedSeedAppointments.filter((appointment) => !existingIds.has(appointment.id))]
           : existing;
         const linked = linkPatientBookings(appointmentsWithSeeds);
         setAppointments(linked);
         if (needsSeedUpdate) {
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(linked));
+          await saveAppointmentRecords(linked);
           window.localStorage.setItem(SAMPLE_BOOKINGS_VERSION_KEY, "1");
         }
       } catch { /* Continue with sample data. */ }
       setHydrated(true);
-    });
+    })(); });
   }, []);
 
   useEffect(() => {
@@ -112,10 +107,7 @@ export default function AppointmentsWorkspace() {
 
   useEffect(() => {
     if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appointments));
-      window.dispatchEvent(new Event(APPOINTMENTS_CHANGE_EVENT));
-    } catch { /* Current-session state still works. */ }
+    void saveAppointmentRecords(appointments).catch(() => { /* Current-session state still works. */ });
   }, [appointments, hydrated]);
 
   useEffect(() => {
@@ -176,12 +168,24 @@ export default function AppointmentsWorkspace() {
   function saveAppointment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const client = String(data.get("client") ?? "").trim();
+    const treatment = String(data.get("treatment") ?? "").trim();
+    const phone = String(data.get("phone") ?? "").trim();
+    const email = String(data.get("email") ?? "").trim().toLowerCase();
+    const note = String(data.get("note") ?? "").trim();
+    if (!client || !treatment || client.length > 160 || treatment.length > 160 || phone.length > 32 || email.length > 254 || note.length > 2000) {
+      const fieldName = !client || client.length > 160 ? "client" : !treatment || treatment.length > 160 ? "treatment" : phone.length > 32 ? "phone" : email.length > 254 ? "email" : "note";
+      const field = event.currentTarget.elements.namedItem(fieldName) as HTMLInputElement | HTMLTextAreaElement | null;
+      field?.setCustomValidity(!client || !treatment ? "This field cannot be blank." : "This entry is too long.");
+      field?.reportValidity();
+      return;
+    }
     const id = editingAppointment?.id ?? `APT-${Date.now().toString().slice(-6)}`;
     const next: Appointment = {
       id, date: String(data.get("date")), time: String(data.get("time")),
-      client: String(data.get("client")).trim(), treatment: String(data.get("treatment")).trim(),
+      client, treatment,
       type: String(data.get("type")) as Appointment["type"], doctor: String(data.get("doctor")), status: editingAppointment?.status ?? "Pending",
-      source: String(data.get("source")), phone: String(data.get("phone")).trim(), email: String(data.get("email")).trim(), note: String(data.get("note")).trim(),
+      source: String(data.get("source")), phone, email, note,
     };
     const changedBookingFields = editingAppointment
       ? (["date", "time", "treatment", "type", "doctor", "source"] as const).filter((field) => editingAppointment[field] !== next[field])

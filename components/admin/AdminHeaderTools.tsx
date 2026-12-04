@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { APPOINTMENTS_CHANGE_EVENT, APPOINTMENTS_STORAGE_KEY } from "@/components/admin/patientLinks";
+import { APPOINTMENTS_CHANGE_EVENT, listAppointmentRecords } from "@/lib/appointment-data";
 
 type AppointmentRecord = {
   id: string;
@@ -33,11 +33,9 @@ function isAppointmentRecord(value: unknown): value is AppointmentRecord {
     optionalStringFields.every((field) => record[field] === undefined || typeof record[field] === "string");
 }
 
-function readAppointments() {
-  const raw = window.localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
-  if (!raw) return [];
-  const parsed: unknown = JSON.parse(raw);
-  if (!Array.isArray(parsed)) throw new Error("Saved appointment data is not in the expected format.");
+async function readAppointments() {
+  const parsed = await listAppointmentRecords();
+  if (!parsed) return [];
   const records = parsed.filter(isAppointmentRecord);
   if (records.length !== parsed.length) throw new Error("Some saved appointments could not be searched.");
   return records;
@@ -126,15 +124,15 @@ export default function AdminHeaderTools() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   useEffect(() => {
-    function refreshAppointments() {
+    function refreshAppointments() { void (async () => {
       try {
-        setAppointments(readAppointments());
+        setAppointments(await readAppointments());
         setStorageError("");
       } catch (error) {
         setAppointments([]);
         setStorageError(error instanceof Error ? error.message : "Saved appointments could not be read.");
       }
-    }
+    })(); }
 
     refreshAppointments();
     window.addEventListener("storage", refreshAppointments);

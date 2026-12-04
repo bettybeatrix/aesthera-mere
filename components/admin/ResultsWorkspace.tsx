@@ -14,8 +14,8 @@ const initialEntries: ResultEntry[] = treatmentResults.flatMap((result) =>
     id: `${result.id}-${index}`,
     title: result.title,
     view: photo.view,
-    before: photo.before.src,
-    after: photo.after.src,
+    before: typeof photo.before === "string" ? photo.before : photo.before.src,
+    after: typeof photo.after === "string" ? photo.after : photo.after.src,
   })),
 );
 const STORAGE_KEY = "aesthera-admin-results-v1";

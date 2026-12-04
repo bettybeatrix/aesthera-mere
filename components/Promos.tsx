@@ -5,10 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { PromoModal } from "@/app/promos/PromosList";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
-import { PROMOTIONS } from "@/lib/promos";
-
-const offers = PROMOTIONS.filter((offer) => offer.badge === "BEReady Holiday Deal");
-const loopingOffers = offers.length > 1 ? [...offers, ...offers] : offers;
+import type { PromoCard } from "@/types/promo";
 
 const pesoFormatter = new Intl.NumberFormat("en-PH", {
   style: "currency",
@@ -16,12 +13,12 @@ const pesoFormatter = new Intl.NumberFormat("en-PH", {
   maximumFractionDigits: 0,
 });
 
-function promoPrice(offer: (typeof PROMOTIONS)[number]) {
+function promoPrice(offer: PromoCard) {
   return offer.promoPriceLabel ??
     (typeof offer.promoPrice === "number" ? pesoFormatter.format(offer.promoPrice) : "Inquire for price");
 }
 
-function regularPrice(offer: (typeof PROMOTIONS)[number]) {
+function regularPrice(offer: PromoCard) {
   return offer.regularPriceLabel ??
     (typeof offer.regularPrice === "number" ? pesoFormatter.format(offer.regularPrice) : undefined);
 }
@@ -37,11 +34,14 @@ function CampaignBadge({ label }: { label: string }) {
   );
 }
 
-export default function Promos() {
+export default function Promos({ promotions }: { promotions: PromoCard[] }) {
+  const offers = promotions.filter((offer) => offer.badge === "BEReady Holiday Deal");
+  const offerCount = offers.length;
+  const loopingOffers = offers.length > 1 ? [...offers, ...offers] : offers;
   const carouselRef = useRef<HTMLDivElement>(null);
   const activeIndexRef = useRef(0);
   const loopResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [selectedOffer, setSelectedOffer] = useState<(typeof PROMOTIONS)[number] | null>(null);
+  const [selectedOffer, setSelectedOffer] = useState<PromoCard | null>(null);
   const [autoPlayPaused, setAutoPlayPaused] = useState(false);
 
   const scrollToCard = useCallback((index: number, behavior: ScrollBehavior = "smooth") => {
@@ -57,39 +57,39 @@ export default function Promos() {
   }, []);
 
   const moveCarousel = useCallback((direction: -1 | 1) => {
-    if (offers.length < 2) return;
+    if (offerCount < 2) return;
 
     if (loopResetRef.current) clearTimeout(loopResetRef.current);
     let nextIndex = activeIndexRef.current + direction;
 
     if (nextIndex < 0) {
-      activeIndexRef.current = offers.length;
-      scrollToCard(offers.length, "auto");
-      nextIndex = offers.length - 1;
+      activeIndexRef.current = offerCount;
+      scrollToCard(offerCount, "auto");
+      nextIndex = offerCount - 1;
     }
 
     activeIndexRef.current = nextIndex;
     scrollToCard(nextIndex);
 
-    if (nextIndex >= offers.length) {
+    if (nextIndex >= offerCount) {
       loopResetRef.current = setTimeout(() => {
         activeIndexRef.current = 0;
         scrollToCard(0, "auto");
       }, 760);
     }
-  }, [scrollToCard]);
+  }, [scrollToCard, offerCount]);
 
   useEffect(() => {
     if (
       autoPlayPaused ||
       selectedOffer ||
-      offers.length < 2 ||
+      offerCount < 2 ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) return;
 
     const interval = window.setInterval(() => moveCarousel(1), 5000);
     return () => window.clearInterval(interval);
-  }, [autoPlayPaused, moveCarousel, selectedOffer]);
+  }, [autoPlayPaused, moveCarousel, selectedOffer, offerCount]);
 
   useEffect(() => () => {
     if (loopResetRef.current) clearTimeout(loopResetRef.current);

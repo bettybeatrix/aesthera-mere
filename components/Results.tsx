@@ -2,55 +2,14 @@
 "use client";
 
 import { useCallback, useState, useEffect } from "react";
-import Image, { type StaticImageData } from "next/image";
+import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
-import { treatmentResults } from "@/data/results";
+import type { HomeResult } from "@/lib/public-content";
 import photoGrade from "./ResultsPhotoGrade.module.css";
 
-const bodyPeel = treatmentResults.find((result) => result.id === "body-peel")!;
-const juvelook = treatmentResults.find((result) => result.id === "juvelook")!;
-
-type HomeResult =
-  | { id: string; title: string; kind: "combined"; combined: string }
-  | { id: string; title: string; kind: "split"; before: StaticImageData; after: StaticImageData };
-
-const results: HomeResult[] = [
-  {
-    id: "facial-contouring",
-    title: "Facial Contouring",
-    kind: "combined",
-    combined: "/images/results/result1.png",
-  },
-  {
-    id: "botox",
-    title: "Botox",
-    kind: "combined",
-    combined: "/images/results/result2.png",
-  },
-  {
-    id: "nose-lift",
-    title: "Nose Lift",
-    kind: "combined",
-    combined: "/images/results/result3.png",
-  },
-  {
-    id: bodyPeel.id,
-    title: bodyPeel.title,
-    kind: "split",
-    before: bodyPeel.photos[0].before,
-    after: bodyPeel.photos[0].after,
-  },
-  {
-    id: juvelook.id,
-    title: juvelook.title,
-    kind: "split",
-    before: juvelook.photos[0].before,
-    after: juvelook.photos[0].after,
-  },
-];
-
-export default function Results() {
+export default function Results({ results }: { results: HomeResult[] }) {
+  const resultCount = results.length;
   const [position, setPosition] = useState(0);
   const [visible, setVisible] = useState(3);
   const [transitionEnabled, setTransitionEnabled] = useState(true);
@@ -71,7 +30,7 @@ export default function Results() {
 
   useEffect(() => {
     if (
-      results.length < 2 ||
+      resultCount < 2 ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       return;
@@ -79,12 +38,12 @@ export default function Results() {
 
     const interval = window.setInterval(() => {
       setPosition((current) =>
-        current < results.length ? current + 1 : current,
+        current < resultCount ? current + 1 : current,
       );
     }, 5000);
 
     return () => window.clearInterval(interval);
-  }, []);
+  }, [resultCount]);
 
   const previous = useCallback(() => {
     if (position > 0) {
@@ -93,33 +52,35 @@ export default function Results() {
     }
 
     setTransitionEnabled(false);
-    setPosition(results.length);
+    setPosition(resultCount);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         setTransitionEnabled(true);
-        setPosition(results.length - 1);
+        setPosition(resultCount - 1);
       });
     });
-  }, [position]);
+  }, [position, resultCount]);
 
   const next = useCallback(
     () =>
       setPosition((current) =>
-        current < results.length ? current + 1 : current,
+        current < resultCount ? current + 1 : current,
       ),
-    [],
+    [resultCount],
   );
   const carouselResults = [...results, ...results.slice(0, visible)];
-  const currentResult = position % results.length;
+  const currentResult = resultCount ? position % resultCount : 0;
 
   const finishSlide = () => {
-    if (position !== results.length) return;
+    if (position !== resultCount) return;
     setTransitionEnabled(false);
     window.requestAnimationFrame(() => {
       setPosition(0);
       window.requestAnimationFrame(() => setTransitionEnabled(true));
     });
   };
+
+  if (!resultCount) return null;
 
   return (
     <section

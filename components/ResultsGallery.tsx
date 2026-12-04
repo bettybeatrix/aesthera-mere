@@ -3,19 +3,12 @@
 import Image from "next/image";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { treatmentResults, type ResultPhoto } from "@/data/results";
+import type { ResultPhoto, TreatmentResult } from "@/data/results";
 import styles from "./ResultsGallery.module.css";
 import photoGrade from "./ResultsPhotoGrade.module.css";
 
 const PREVIEW_COUNT = 4;
 type ComparisonItem = { id: string; title: string; photo: ResultPhoto };
-const treatmentNames = [...new Set(treatmentResults.map((result) => result.title))];
-// Keep every comparison of one treatment together, including alternate angles.
-const comparisons: ComparisonItem[] = treatmentNames.flatMap((title) =>
-  treatmentResults.filter((result) => result.title === title).flatMap((result) =>
-    result.photos.map((photo, index) => ({ id: `${result.id}-${index}`, title, photo }))
-  )
-);
 
 function Comparison({ item, enlarged = false, eager = false }: {
   item: ComparisonItem; enlarged?: boolean; eager?: boolean;
@@ -136,7 +129,14 @@ function ResultViewer({ item, position, total, onClose, onPrevious, onNext }: {
   );
 }
 
-export default function ResultsGallery() {
+export default function ResultsGallery({ results }: { results: TreatmentResult[] }) {
+  const treatmentNames = [...new Set(results.map((result) => result.title))];
+  // Keep every comparison of one treatment together, including alternate angles.
+  const comparisons: ComparisonItem[] = treatmentNames.flatMap((title) =>
+    results.filter((result) => result.title === title).flatMap((result) =>
+      result.photos.map((photo, index) => ({ id: `${result.id}-${index}`, title, photo }))
+    )
+  );
   const [filter, setFilter] = useState("All treatments");
   const [filterOpen, setFilterOpen] = useState(false);
   const filterRef = useRef<HTMLDivElement>(null);

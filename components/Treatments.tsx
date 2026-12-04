@@ -5,9 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronRightIcon } from "@/components/Icons";
 import { useTreatmentsMenu } from "@/components/TreatmentsMenuProvider";
-import { treatmentCategories as categories } from "@/data/treatments";
+import type { TreatmentCategory } from "@/data/treatments";
 
-export default function Treatments() {
+export default function Treatments({ categories }: { categories: TreatmentCategory[] }) {
   const [expanded, setExpanded] = useState<number | null>(null);
   const { setTreatmentsOpen } = useTreatmentsMenu();
 

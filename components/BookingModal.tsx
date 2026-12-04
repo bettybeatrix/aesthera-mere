@@ -9,13 +9,14 @@ import {
 } from "react";
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
-import { treatmentCategories } from "@/data/treatments";
+import type { BookingTreatmentOption } from "@/lib/public-content";
 import { CLASSPASS_URL } from "@/lib/classpass";
 
 type BookingModalProps = {
   onClose: () => void;
   initialTreatment?: string;
   initialDoctor?: string;
+  treatmentOptions: BookingTreatmentOption[];
 };
 
 type AppointmentType = "consultation" | "treatment";
@@ -29,30 +30,6 @@ const timeSlots = [
 ];
 
 const doctors = ["Dr. Dan", "Dr. Raine", "Dr. Ian"];
-
-const doctorLedGroups = new Set([
-  "botox-treatments",
-  "dermal-fillers",
-  "signature-skin-boosters",
-  "renewal-therapy",
-  "collagen-treatments",
-  "weight-management",
-]);
-
-const treatmentOptions = treatmentCategories.flatMap((category) =>
-  category.groups.flatMap((group) =>
-    group.treatments.map((treatment) => ({
-      name: treatment.name,
-      doctorLed: doctorLedGroups.has(group.slug),
-    }))
-  )
-);
-
-const doctorLedTreatments = new Set(
-  treatmentOptions
-    .filter((treatment) => treatment.doctorLed)
-    .map((treatment) => treatment.name)
-);
 
 const fieldClass =
   "w-full min-h-11 rounded-[10px] border border-[#DDD6C8] " +
@@ -108,7 +85,9 @@ export default function BookingModal({
   onClose,
   initialTreatment = "",
   initialDoctor = "",
+  treatmentOptions,
 }: BookingModalProps) {
+  const doctorLedTreatments = new Set(treatmentOptions.filter((item) => item.doctorLed).map((item) => item.name));
   const modalRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -498,6 +477,7 @@ export default function BookingModal({
                   <input
                     id="booking-first-name"
                     required
+                    maxLength={80}
                     autoComplete="given-name"
                     value={firstName}
                     onChange={(event) => setFirstName(event.target.value)}
@@ -512,6 +492,7 @@ export default function BookingModal({
                   <input
                     id="booking-last-name"
                     required
+                    maxLength={80}
                     autoComplete="family-name"
                     value={lastName}
                     onChange={(event) => setLastName(event.target.value)}
@@ -533,6 +514,7 @@ export default function BookingModal({
                     required
                     autoComplete="tel"
                     pattern="[0-9+() -]{7,20}"
+                    maxLength={20}
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="09XXXXXXXXX"
@@ -548,6 +530,7 @@ export default function BookingModal({
                     id="booking-email"
                     type="email"
                     required
+                    maxLength={254}
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value.toLowerCase())}
@@ -619,7 +602,7 @@ export default function BookingModal({
               {/* NOTES */}
               <div>
                 <label htmlFor="booking-notes" className={labelClass}>{appointmentType === "consultation" ? "What would you like to discuss? (Optional)" : "Additional Notes (Optional)"}</label>
-                <textarea id="booking-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Tell us about your concerns or requests" className={`${fieldClass} resize-y`} />
+                <textarea id="booking-notes" rows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Tell us about your concerns or requests" className={`${fieldClass} resize-y`} />
               </div>
 
               {/* PRIVACY */}

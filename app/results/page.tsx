@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ResultsGallery from "@/components/ResultsGallery";
+import { getPublicResults } from "@/lib/public-content";
 
 export const metadata: Metadata = {
   title: "Before & After Results | Aesthera Mère",
@@ -9,12 +10,13 @@ export const metadata: Metadata = {
     "Browse before-and-after photographs by treatment at Aesthera Mère.",
 };
 
-export default function ResultsPage() {
+export default async function ResultsPage() {
+  const results = await getPublicResults();
   return (
     <>
       <Navbar />
       <main className="bg-[#FFFCF3]">
-        <ResultsGallery />
+        <ResultsGallery results={results} />
       </main>
       <Footer />
     </>
