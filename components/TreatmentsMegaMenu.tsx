@@ -5,7 +5,7 @@ import { ChevronRightIcon } from "@/components/Icons";
 type Category = {
   title: string;
   slug: string;
-  items: Array<{ title: string; slug: string }>;
+  items: Array<{ title: string; slug: string; section?: string }>;
 };
 
 type Props = {
@@ -21,18 +21,23 @@ function TreatmentCategory({
   onClose: () => void;
 }) {
   return (
-    <div>
-      <h3 className="font-bodoni mb-4 text-[22px] font-bold leading-[1.2] text-[#4C5534] sm:mb-5 sm:text-[25px]">
+    <div className="min-w-0">
+      <h3 className="font-the-seasons mb-4 text-[22px] font-bold leading-[1.2] text-[#4C5534] sm:mb-5 sm:text-[25px]">
         <Link href={`/treatments/${category.slug}`} onClick={onClose} className="transition-opacity hover:opacity-70">{category.title}</Link>
       </h3>
 
-      <ul className="space-y-4">
-        {category.items.map((item) => (
+      <ul className="space-y-3">
+        {category.items.map((item, index) => (
           <li key={item.slug}>
+            {item.section && item.section !== category.items[index - 1]?.section && (
+              <h4 className="mb-2 mt-4 font-montserrat text-[12px] font-bold uppercase tracking-[0.08em] text-[#2F422F]">
+                {item.section}
+              </h4>
+            )}
             <Link
               href={`/treatments/${category.slug}/${item.slug}`}
               onClick={onClose}
-              className="font-montserrat group inline-flex items-center gap-2 text-[14px] leading-6 text-[#80755F] transition-colors duration-200 hover:text-[#4C5534]"
+              className="font-montserrat group inline-flex items-center gap-2 text-[14px] leading-6 text-[#4C5534] transition-colors duration-200 hover:text-[#2F422F]"
             >
               <span>{item.title}</span>
               <ChevronRightIcon className="h-4 w-4 opacity-0 transition-all duration-200 group-hover:translate-x-1 group-hover:opacity-100" />
@@ -66,8 +71,8 @@ export default function TreatmentsMegaMenu({
           ))}
         </div>
 
-        {/* Keep all four desktop category headings on the same row. */}
-        <div className="hidden grid-cols-4 gap-x-6 lg:grid xl:grid-cols-[1fr_1fr_1fr_1.5fr]">
+        {/* Distribute the four columns with equal gaps and balanced outer edges. */}
+        <div className="hidden gap-6 lg:flex lg:justify-between">
           {categories.map((category) => (
             <TreatmentCategory
               key={category.title}

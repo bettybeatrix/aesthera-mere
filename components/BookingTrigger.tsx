@@ -30,7 +30,7 @@ export default function BookingTrigger({
       {children ?? (
         <>
           <CalendarIcon className="h-[17px] w-[17px] shrink-0" />
-          <span>Book Appointment</span>
+          <span>Book an Appointment</span>
         </>
       )}
     </button>

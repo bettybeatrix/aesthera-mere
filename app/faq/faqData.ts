@@ -31,7 +31,7 @@ export const FAQ_ITEMS: FAQItem[] = [
     category: "Appointments",
     question: "How can I book an appointment?",
     answer:
-      "You can use the Book Appointment button on the website to start an appointment request. You may also contact the clinic through its official channels to ask about available schedules. Your appointment is subject to confirmation by the clinic.",
+      "You can use the Book an Appointment button on the website to start an appointment request. You may also contact the clinic through its official channels to ask about available schedules. Your appointment is subject to confirmation by the clinic.",
   },
   {
     id: "consultation-before-treatment",

@@ -30,14 +30,14 @@ export async function getPublicTreatment(categorySlug: string, groupSlug: string
 export type TreatmentNavigationCategory = {
   title: string;
   slug: string;
-  items: { title: string; slug: string }[];
+  items: { title: string; slug: string; section?: string }[];
 };
 
 export async function getPublicTreatmentNavigation(): Promise<TreatmentNavigationCategory[]> {
   return (await getPublicTreatmentCategories()).map((category) => ({
     title: category.name,
     slug: category.slug,
-    items: category.groups.map((group) => ({ title: group.title, slug: group.slug })),
+    items: category.groups.map((group) => ({ title: group.title, slug: group.slug, section: group.section })),
   }));
 }
 

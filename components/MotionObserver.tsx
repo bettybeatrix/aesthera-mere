@@ -14,6 +14,35 @@ const REVEAL_SELECTOR = [
 
 const MAGNETIC_SELECTOR = "[data-magnetic], .luxury-button";
 
+function createRevealAnimation(el: HTMLElement) {
+  const kind = el.dataset.motion ?? (el.matches(".doctor-expertise-chip") ? "chip" : "card");
+  const presets: Record<string, { transform: string; duration: number; easing: string }> = {
+    title: { transform: "translate3d(0, 22px, 0)", duration: 950, easing: "cubic-bezier(0.16, 0.84, 0.28, 1)" },
+    text: { transform: "translate3d(0, 16px, 0)", duration: 750, easing: "cubic-bezier(0.19, 0.9, 0.24, 1)" },
+    rule: { transform: "scaleX(0)", duration: 800, easing: "cubic-bezier(0.19, 0.9, 0.24, 1)" },
+    image: { transform: "translate3d(0, 20px, 0) scale(0.985)", duration: 950, easing: "cubic-bezier(0.16, 0.84, 0.28, 1)" },
+    chip: { transform: "translate3d(0, 12px, 0) scale(0.96)", duration: 600, easing: "cubic-bezier(0.19, 0.9, 0.24, 1)" },
+    card: { transform: "translate3d(0, 24px, 0)", duration: 820, easing: "cubic-bezier(0.16, 0.84, 0.28, 1)" },
+  };
+  const preset = presets[kind] ?? presets.card;
+  const delay = Number.parseInt(el.dataset.motionDelay ?? "0", 10);
+  const endTransform = getComputedStyle(el).transform;
+  const animation = el.animate(
+    [
+      { opacity: 0, transform: `${preset.transform} ${endTransform === "none" ? "" : endTransform}`.trim() },
+      { opacity: 1, transform: endTransform },
+    ],
+    {
+      duration: preset.duration,
+      delay: Number.isFinite(delay) ? Math.max(0, delay) : 0,
+      easing: preset.easing,
+      fill: "both",
+    },
+  );
+  animation.pause();
+  return animation;
+}
+
 export default function MotionObserver() {
   const pathname = usePathname();
 
@@ -23,24 +52,26 @@ export default function MotionObserver() {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (reduceMotion.matches) return;
 
-    // Scoped per effect run so React Strict Mode remounts re-scan cleanly.
+    // Animations do not change React-owned attributes or inline styles while
+    // streamed parts of the page may still be hydrating.
     const observed = new WeakSet<HTMLElement>();
+    const animations = new Map<HTMLElement, Animation>();
+    const pending = new Set<HTMLElement>();
     const pendingAboveFold: HTMLElement[] = [];
+    const frames = new Set<number>();
 
-    const applyDelay = (el: HTMLElement) => {
-      const delayAttr = el.getAttribute("data-motion-delay");
-      if (delayAttr && !el.style.getPropertyValue("--motion-delay")) {
-        const ms = Number.parseInt(delayAttr, 10);
-        if (!Number.isNaN(ms) && ms > 0) {
-          el.style.setProperty("--motion-delay", `${ms}ms`);
-        }
-      }
+    const scheduleFrame = (callback: () => void) => {
+      const frame = window.requestAnimationFrame(() => {
+        frames.delete(frame);
+        callback();
+      });
+      frames.add(frame);
     };
 
     const revealElement = (el: HTMLElement) => {
-      applyDelay(el);
-      el.removeAttribute("data-motion-pending");
-      el.dataset.motionVisible = "true";
+      pending.delete(el);
+      const animation = animations.get(el);
+      if (animation?.playState === "paused") animation.play();
     };
 
     const observer = new IntersectionObserver(
@@ -63,47 +94,42 @@ export default function MotionObserver() {
       const elements = Array.from(document.querySelectorAll<HTMLElement>(REVEAL_SELECTOR));
 
       for (const el of elements) {
-        if (el.dataset.motionVisible === "true" || observed.has(el)) continue;
+        if (observed.has(el)) continue;
         observed.add(el);
-        applyDelay(el);
         const rect = el.getBoundingClientRect();
 
         // Already scrolled past above the viewport: keep immediately visible.
-        if (rect.bottom <= 0) {
-          revealElement(el);
-          continue;
-        }
+        if (rect.bottom <= 0 || typeof el.animate !== "function") continue;
+
+        const animation = createRevealAnimation(el);
+        animations.set(el, animation);
+        pending.add(el);
+        animation.onfinish = () => {
+          animation.cancel();
+          animations.delete(el);
+        };
 
         // Visible in the viewport right now:
         if (rect.top < viewportH * 0.94) {
           if (initialMount) {
-            el.setAttribute("data-motion-pending", "true");
             pendingAboveFold.push(el);
           } else {
             // Streamed / filtered in later: reveal smoothly right away.
-            el.setAttribute("data-motion-pending", "true");
-            window.requestAnimationFrame(() => revealElement(el));
+            scheduleFrame(() => revealElement(el));
           }
           continue;
         }
 
         // Below the fold: hide and wait for user scroll via IntersectionObserver.
-        el.setAttribute("data-motion-pending", "true");
         observer.observe(el);
       }
     };
 
     scanElements(true);
 
-    let raf1 = 0;
-    let raf2 = 0;
     if (pendingAboveFold.length > 0) {
-      raf1 = window.requestAnimationFrame(() => {
-        raf2 = window.requestAnimationFrame(() => {
-          for (const el of pendingAboveFold) {
-            revealElement(el);
-          }
-        });
+      scheduleFrame(() => {
+        scheduleFrame(() => pendingAboveFold.forEach(revealElement));
       });
     }
 
@@ -122,7 +148,7 @@ export default function MotionObserver() {
     const checkPendingOnScroll = () => {
       scrollFrame = 0;
       const viewportH = window.innerHeight || 900;
-      document.querySelectorAll<HTMLElement>("[data-motion-pending='true']").forEach((el) => {
+      pending.forEach((el) => {
         const rect = el.getBoundingClientRect();
         if (rect.top < viewportH * 0.95) {
           revealElement(el);
@@ -140,16 +166,12 @@ export default function MotionObserver() {
     window.addEventListener("scroll", onScroll, { passive: true });
 
     return () => {
-      if (raf1) window.cancelAnimationFrame(raf1);
-      if (raf2) window.cancelAnimationFrame(raf2);
+      frames.forEach((frame) => window.cancelAnimationFrame(frame));
       if (scrollFrame) window.cancelAnimationFrame(scrollFrame);
       window.removeEventListener("scroll", onScroll);
       observer.disconnect();
       mutationObserver?.disconnect();
-      // Never leave elements pending/hidden if the effect unmounts.
-      document.querySelectorAll<HTMLElement>("[data-motion-pending='true']").forEach((el) => {
-        el.removeAttribute("data-motion-pending");
-      });
+      animations.forEach((animation) => animation.cancel());
     };
   }, [pathname]);
 

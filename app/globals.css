@@ -15,14 +15,22 @@
 .promo-campaign-panel .overflow-y-auto { scrollbar-width: none; }
 .promo-campaign-panel .overflow-y-auto::-webkit-scrollbar { display: none; }
 @font-face {
-  font-family: "Promo Seasons";
+  font-family: "The Seasons";
   src: url("/fonts/Fontspring-DEMO-theseasons-reg.otf") format("opentype");
   font-weight: 400;
   font-display: swap;
   /* The demo font substitutes artwork for punctuation; use the serif fallback for symbols. */
   unicode-range: U+0020, U+0030-0039, U+0041-005A, U+0061-007A, U+00C0-024F, U+20B1;
 }
-.promo-campaign-panel .font-seasons { font-family: "Promo Seasons", Georgia, serif; }
+@font-face {
+  font-family: "The Seasons";
+  src: url("/fonts/Fontspring-DEMO-theseasons-bd.otf") format("opentype");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0020, U+0030-0039, U+0041-005A, U+0061-007A, U+00C0-024F, U+20B1;
+}
+.promo-campaign-panel .font-seasons { font-family: "The Seasons", Georgia, serif; }
+.font-the-seasons { font-family: "The Seasons", Georgia, serif; }
 .promo-campaign-closing .promo-campaign-panel { opacity: 0; transform: scale(0.98); }
 .promo-campaign-closing { opacity: 0; transition: opacity 180ms ease; }
 .promo-campaign-terms::details-content {
@@ -262,94 +270,19 @@ body > main {
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-/* IntersectionObserver-driven editorial reveals (sandez.ph motion language).
-   Only elements explicitly marked [data-motion-pending="true"] are pre-hidden,
-   and we avoid 100% clip-path insets so IntersectionObserver always sees real geometry. */
-[data-motion="title"][data-motion-pending="true"],
-.public-route-inner main h2[data-motion-pending="true"] {
-  opacity: 0;
-  transform: translate3d(0, 22px, 0);
-}
-
-.public-route-shell [data-motion="title"],
-.public-route-inner main h2 {
-  transition:
-    opacity 950ms var(--ease-editorial) var(--motion-delay, 0ms),
-    transform 950ms var(--ease-editorial) var(--motion-delay, 0ms);
-}
-
-[data-motion="text"][data-motion-pending="true"] {
-  opacity: 0;
-  transform: translate3d(0, 16px, 0);
-}
-
-.public-route-shell [data-motion="text"] {
-  transition:
-    opacity 750ms var(--ease-snap) var(--motion-delay, 0ms),
-    transform 750ms var(--ease-snap) var(--motion-delay, 0ms);
-}
-
-[data-motion="rule"][data-motion-pending="true"] {
-  opacity: 0;
-  transform: scaleX(0);
-}
-
+/* Reveal animations run through the Web Animations API so streamed markup stays
+   unchanged until React has hydrated it. */
 .public-route-shell [data-motion="rule"] {
   transform-origin: left center;
-  transition:
-    opacity 800ms var(--ease-snap) var(--motion-delay, 0ms),
-    transform 800ms var(--ease-snap) var(--motion-delay, 0ms);
 }
 
 .public-route-shell [data-motion="rule"].mx-auto {
   transform-origin: center center;
 }
 
-[data-motion="image"][data-motion-pending="true"],
-.public-route-inner main figure[data-motion-pending="true"] {
-  opacity: 0;
-  transform: translate3d(0, 20px, 0) scale(0.985);
-}
-
-.public-route-shell [data-motion="image"],
-.public-route-inner main figure {
-  transition:
-    opacity 950ms var(--ease-editorial) var(--motion-delay, 0ms),
-    transform 950ms var(--ease-editorial) var(--motion-delay, 0ms);
-}
-
-[data-motion="card"][data-motion-pending="true"],
-.public-route-inner main article[data-motion-pending="true"] {
-  opacity: 0;
-  transform: translate3d(0, 24px, 0);
-}
-
 .public-route-shell [data-motion="card"],
 .public-route-inner main article {
-  transition:
-    opacity 820ms var(--ease-editorial) var(--motion-delay, 0ms),
-    transform 820ms var(--ease-editorial) var(--motion-delay, 0ms),
-    box-shadow 450ms var(--ease-interactive),
-    border-color 400ms ease;
-}
-
-.doctor-expertise-chip[data-motion-pending="true"] {
-  opacity: 0;
-  transform: translate3d(0, 12px, 0) scale(0.96);
-}
-
-.doctor-expertise-chip {
-  transition:
-    opacity 600ms var(--ease-snap) var(--motion-delay, 0ms),
-    transform 600ms var(--ease-snap) var(--motion-delay, 0ms);
-}
-
-.doctor-expertise-chip:nth-child(2n) { --motion-delay: 50ms; }
-.doctor-expertise-chip:nth-child(3n) { --motion-delay: 100ms; }
-
-[data-motion-visible="true"] {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
+  transition: box-shadow 450ms var(--ease-interactive), border-color 400ms ease;
 }
 
 /* Magnetic button physics (active follow vs smooth snap-back). */

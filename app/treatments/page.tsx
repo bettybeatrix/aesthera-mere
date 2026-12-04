@@ -78,9 +78,23 @@ async function TreatmentsContent({
             <p className="font-montserrat text-[10px] uppercase tracking-[0.14em] text-[#80755F]">{visibleGroups.length} collections</p>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {visibleGroups.map(({ category, group }) => (
-              <TreatmentSubcategoryCard key={`${category.slug}-${group.slug}`} categorySlug={category.slug} group={group} />
+          <div className="space-y-12">
+            {visibleCategories.map((category) => (
+              <section key={category.slug} aria-label={`${category.name} collections`}>
+                {!activeCategory && <h3 className="font-the-seasons mb-6 text-3xl text-[#4C5534]">{category.name}</h3>}
+                <div className="space-y-9">
+                  {[...new Set(category.groups.map((group) => group.section ?? ""))].map((section) => (
+                    <div key={section || category.slug}>
+                      {section && <h4 className="mb-5 font-montserrat text-xs font-semibold uppercase tracking-[0.14em] text-[#4C5534]">{section}</h4>}
+                      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                        {category.groups.filter((group) => (group.section ?? "") === section).map((group) => (
+                          <TreatmentSubcategoryCard key={group.slug} categorySlug={category.slug} group={group} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
         </section>

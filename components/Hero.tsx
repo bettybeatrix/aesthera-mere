@@ -10,9 +10,9 @@ import { ChevronRightIcon } from "@/components/Icons";
 const slides = [
   "/images/hero/hero1.png",
   "/images/hero/hero2.png",
+  "/images/hero/hero3-neck-pose.png",
   "/images/hero/hero3.png",
-  "/images/hero/hero4.png",
-  "/images/hero/hero5.png",
+  "/images/hero/hero4-two-men.png",
   "/images/hero/hero6.png",
   "/images/hero/hero7.png",
 ];

@@ -13,7 +13,7 @@ const blank: ManagedTreatmentInput = {
   priceNote: "", priceLabel: "Per session", image: "", imageAvailable: true,
   benefits: [], duration: "Confirmed during consultation",
   sessions: "Personalized after assessment", downtime: "Discussed before treatment",
-  categorySlug: "skin-radiance", categoryName: "Skin Radiance",
+  categorySlug: "skin-enhancements", categoryName: "Skin Enhancements",
   groupSlug: "", groupName: "", isAvailable: true, sortOrder: 9999,
 };
 

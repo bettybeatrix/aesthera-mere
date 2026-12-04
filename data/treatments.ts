@@ -19,13 +19,14 @@ export type Treatment = {
 export type TreatmentGroup = {
   slug: string;
   title: string;
+  section?: string;
   description: string;
   image: string;
   treatments: Treatment[];
 };
 
 export type TreatmentCategory = {
-  slug: "skin-radiance" | "lift-contour" | "rejuvenation-volume" | "body-wellness";
+  slug: "skin-enhancements" | "facial-enhancements" | "body-contouring" | "other-treatments";
   name: string;
   introduction: string;
   image: string;
@@ -487,57 +488,79 @@ const ivDripAddons: Treatment[] = [
 
 export const treatmentCategories: TreatmentCategory[] = [
   {
-    slug: "skin-radiance",
-    name: "Skin & Radiance",
+    slug: "skin-enhancements",
+    name: "Skin Enhancements",
     introduction: "Refine texture, clarity, and glow with treatments selected around your skin's individual needs.",
-    image: "/images/treatments/treatment1.png",
+    image: "/images/treatments/treatment4.png",
     groups: [
       { slug: "premium-elite-facials", title: "Premium & Elite Facials", description: "Essential and elevated facial care for hydration, clarity, and renewed radiance.", image: "/images/treatments/pf1.png", treatments: premiumEliteFacials },
       { slug: "laser-treatments", title: "Laser Treatments", description: "Advanced skin-focused treatment options.", image: "/images/treatments/treatment1.png", treatments: laserTreatments },
       { slug: "skin-peels-resurfacing", title: "Skin Peels & Resurfacing", description: "Care focused on texture and overall skin appearance.", image: "/images/treatments/pf2.png", treatments: skinPeelsResurfacing },
       { slug: "microneedling-skin-repair", title: "Microneedling & Skin Repair", description: "Targeted options for skin renewal and repair.", image: "/images/treatments/pf3.png", treatments: microneedlingSkinRepair },
-      { slug: "hair-restoration", title: "Hair Restoration", description: "Personalized options for hair and scalp concerns.", image: "/images/treatments/pf4.png", treatments: hairRestoration },
-    ],
-  },
-  {
-    slug: "lift-contour",
-    name: "Lifting & Contouring",
-    introduction: "Explore considered face and body treatments designed around definition, balance, and contour.",
-    image: "/images/treatments/treatment2.png",
-    groups: [
-      { slug: "face-body-lifting", title: "Face Lifting & Tightening", description: "Non-surgical options designed around lift and definition.", image: "/images/treatments/treatment2.png", treatments: faceLiftingTightening },
-      { slug: "body-sculpting", title: "Body Contouring & Fat Reduction", description: "Body-focused treatments for contour and definition.", image: "/images/treatments/treatment4.png", treatments: bodyContouringFatReduction },
-      { slug: "muscle-toning", title: "Muscle Toning", description: "Treatment options focused on muscle definition.", image: "/images/treatments/pf3.png", treatments: muscleToning },
-      { slug: "slimming-treatments", title: "Slimming & Body Sculpting Programs", description: "Guided treatment options aligned with body goals.", image: "/images/treatments/pf2.png", treatments: slimmingBodySculptingPrograms },
-    ],
-  },
-  {
-    slug: "rejuvenation-volume",
-    name: "Facial Rejuvenation",
-    introduction: "Discover physician-led options for refreshed-looking skin, balanced volume, and natural-looking renewal.",
-    image: "/images/treatments/treatment3.png",
-    groups: [
-      { slug: "botox-treatments", title: "TheraTox / Botox Services", description: "Consultation-led options for expression lines and facial balance.", image: "/images/treatments/treatment3.png", treatments: botoxTreatments },
-      { slug: "dermal-fillers", title: "Dermal & Lip Fillers", description: "Personalized treatments focused on proportion and volume.", image: "/images/treatments/pf3.png", treatments: dermalLipFillers },
       { slug: "signature-skin-boosters", title: "Signature Skin Boosters", description: "Aesthera Mère booster options tailored to individual goals.", image: "/images/treatments/pf4.png", treatments: signatureSkinBoosters },
       { slug: "renewal-therapy", title: "Elite Skin Boosters & Renewal Therapy", description: "Regenerative options for refreshed-looking skin.", image: "/images/treatments/pf1.png", treatments: eliteSkinBoostersRenewal },
       { slug: "collagen-treatments", title: "Collagen Renewal Programs", description: "Treatments selected to support skin structure and renewal.", image: "/images/treatments/pf2.png", treatments: collagenRenewalPrograms },
     ],
   },
   {
-    slug: "body-wellness",
-    name: "Wellness & Weight Management",
-    introduction: "Support your aesthetic and wellness goals with personalized therapies and guided programs.",
-    image: "/images/treatments/treatment4.png",
+    slug: "facial-enhancements",
+    name: "Facial Enhancements",
+    introduction: "Explore physician-led options for facial definition, balance, and natural-looking volume.",
+    image: "/images/treatments/treatment3.png",
     groups: [
-      { slug: "hero-aesthera-drips", title: "Hero Aesthera Drips", description: "Aesthera Mère IV options provided after medical assessment.", image: "/images/treatments/treatment4.png", treatments: heroAestheraDrips },
-      { slug: "divine-aesthera-drips", title: "Divine Aesthera Drips", description: "Premium IV options selected around individual wellness goals.", image: "/images/treatments/pf4.png", treatments: divineAestheraDrips },
-      { slug: "nad-therapy", title: "NAD+ Therapy", description: "Clinician-guided NAD+ options following suitability screening.", image: "/images/treatments/pf3.png", treatments: nadTherapy },
-      { slug: "weight-management", title: "Weight Management Protocols", description: "Doctor-guided programs based on assessment and eligibility.", image: "/images/treatments/pf2.png", treatments: weightManagementProtocols },
-      { slug: "iv-drip-addons", title: "IV Drip Add-ons", description: "Optional add-ons for eligible IV drip treatments.", image: "/images/treatments/pf5.png", treatments: ivDripAddons },
+      { slug: "botox-treatments", title: "TheraTox / Botox Services", description: "Consultation-led options for expression lines and facial balance.", image: "/images/treatments/treatment3.png", treatments: botoxTreatments },
+      { slug: "dermal-fillers", title: "Dermal & Lip Fillers", description: "Personalized treatments focused on proportion and volume.", image: "/images/treatments/pf3.png", treatments: dermalLipFillers },
+      { slug: "face-body-lifting", title: "Face Lifting & Tightening", description: "Non-surgical options designed around lift and definition.", image: "/images/treatments/treatment2.png", treatments: faceLiftingTightening },
+    ],
+  },
+  {
+    slug: "body-contouring",
+    name: "Body Contouring",
+    introduction: "Explore body treatments designed around contour, muscle tone, and personalized sculpting goals.",
+    image: "/images/treatments/treatment2.png",
+    groups: [
+      { slug: "body-sculpting", title: "Body Contouring & Fat Reduction", description: "Body-focused treatments for contour and definition.", image: "/images/treatments/treatment4.png", treatments: bodyContouringFatReduction },
+      { slug: "muscle-toning", title: "Muscle Toning", description: "Treatment options focused on muscle definition.", image: "/images/treatments/pf3.png", treatments: muscleToning },
+      { slug: "slimming-treatments", title: "Slimming & Body Sculpting Programs", description: "Guided treatment options aligned with body goals.", image: "/images/treatments/pf2.png", treatments: slimmingBodySculptingPrograms },
+    ],
+  },
+  {
+    slug: "other-treatments",
+    name: "Other Treatments",
+    introduction: "Support your aesthetic and wellness goals with personalized therapies and guided programs.",
+    image: "/images/treatments/treatment1.png",
+    groups: [
+      { slug: "hair-restoration", title: "Hair Restoration", section: "Hair & Scalp", description: "Personalized options for hair and scalp concerns.", image: "/images/treatments/pf4.png", treatments: hairRestoration },
+      { slug: "hero-aesthera-drips", title: "Hero Aesthera Drips", section: "IV Drip Therapy", description: "Aesthera Mère IV options provided after medical assessment.", image: "/images/treatments/treatment4.png", treatments: heroAestheraDrips },
+      { slug: "divine-aesthera-drips", title: "Divine Aesthera Drips", section: "IV Drip Therapy", description: "Premium IV options selected around individual wellness goals.", image: "/images/treatments/pf4.png", treatments: divineAestheraDrips },
+      { slug: "nad-therapy", title: "NAD+ Therapy", section: "IV Drip Therapy", description: "Clinician-guided NAD+ options following suitability screening.", image: "/images/treatments/pf3.png", treatments: nadTherapy },
+      { slug: "iv-drip-addons", title: "IV Drip Add-ons", section: "IV Drip Therapy", description: "Optional add-ons for eligible IV drip treatments.", image: "/images/treatments/pf5.png", treatments: ivDripAddons },
+      { slug: "weight-management", title: "Weight Management Protocols", section: "Weight Management", description: "Doctor-guided programs based on assessment and eligibility.", image: "/images/treatments/pf2.png", treatments: weightManagementProtocols },
     ],
   },
 ];
+
+const legacyCategoryDestinations: Record<string, TreatmentCategory["slug"]> = {
+  "skin-radiance": "skin-enhancements",
+  "lift-contour": "body-contouring",
+  "rejuvenation-volume": "facial-enhancements",
+  "body-wellness": "other-treatments",
+};
+
+export function getLegacyTreatmentRedirect(categorySlug: string, groupSlug?: string, treatmentSlug?: string) {
+  if (!Object.hasOwn(legacyCategoryDestinations, categorySlug)) return undefined;
+  if (!groupSlug) return `/treatments/${legacyCategoryDestinations[categorySlug]}`;
+
+  const currentGroupSlug = groupSlug === "premium-facials" || groupSlug === "elite-facials"
+    ? "premium-elite-facials"
+    : groupSlug;
+  const category = treatmentCategories.find((item) => item.groups.some((group) => group.slug === currentGroupSlug));
+  if (!category) return undefined;
+  const group = category.groups.find((item) => item.slug === currentGroupSlug);
+  if (treatmentSlug && !group?.treatments.some((item) => item.slug === treatmentSlug)) return undefined;
+  const basePath = `/treatments/${category.slug}/${currentGroupSlug}`;
+  return treatmentSlug ? `${basePath}/${treatmentSlug}` : basePath;
+}
 
 export function getTreatmentCategory(slug: string) {
   return treatmentCategories.find((category) => category.slug === slug);

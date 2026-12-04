@@ -2,11 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
+import OpenTreatmentsMenuButton from "@/components/OpenTreatmentsMenuButton";
 import TreatmentSubcategoryCard from "@/components/TreatmentSubcategoryCard";
-import { ChevronRightIcon } from "@/components/Icons";
 import type { TreatmentCategory } from "@/data/treatments";
 
 export default function TreatmentCategoryPage({ category }: { category: TreatmentCategory }) {
+  const sections = [...new Set(category.groups.map((group) => group.section ?? ""))];
   return (
     <>
       <Navbar />
@@ -20,7 +21,7 @@ export default function TreatmentCategoryPage({ category }: { category: Treatmen
                 <span aria-current="page" className="text-[#4C5534]">{category.name}</span>
               </nav>
               <p className="mt-10 font-montserrat text-[11px] font-semibold uppercase tracking-[0.22em] text-[#80755F]">Personalized aesthetic care</p>
-              <h1 className="font-seasons mt-3 max-w-[760px] text-[clamp(3.5rem,7vw,6.75rem)] leading-[0.92] tracking-[-0.035em] text-[#4C5534]">{category.name}</h1>
+              <h1 className="font-the-seasons mt-3 max-w-[760px] text-[clamp(3.5rem,7vw,6.75rem)] leading-[0.92] tracking-[-0.035em] text-[#4C5534]">{category.name}</h1>
               <p className="mt-6 max-w-[590px] font-montserrat text-sm leading-7 text-[#80755F] sm:text-base">{category.introduction}</p>
             </div>
             <div className="relative min-h-[320px] lg:min-h-full">
@@ -36,11 +37,18 @@ export default function TreatmentCategoryPage({ category }: { category: Treatmen
               <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#80755F]">Explore by collection</p>
               <h2 id="subcategory-heading" className="font-seasons mt-2 text-[clamp(2.5rem,5vw,4rem)] leading-tight text-[#4C5534]">Choose a treatment category</h2>
             </div>
-            <Link href="/treatments" className="group inline-flex w-fit items-center gap-2 border-b border-[#4C5534] pb-1 font-montserrat text-xs font-semibold text-[#4C5534]">View All Treatments <span aria-hidden="true" className="transition-transform group-hover:translate-x-1"><ChevronRightIcon className="h-4 w-4" /></span></Link>
+            <OpenTreatmentsMenuButton />
           </div>
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {category.groups.map((group) => (
-              <TreatmentSubcategoryCard key={group.slug} categorySlug={category.slug} group={group} />
+          <div className="space-y-12">
+            {sections.map((section) => (
+              <div key={section || category.slug}>
+                {section && <h3 className="mb-6 font-montserrat text-xs font-semibold uppercase tracking-[0.14em] text-[#4C5534]">{section}</h3>}
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {category.groups.filter((group) => (group.section ?? "") === section).map((group) => (
+                    <TreatmentSubcategoryCard key={group.slug} categorySlug={category.slug} group={group} />
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </section>

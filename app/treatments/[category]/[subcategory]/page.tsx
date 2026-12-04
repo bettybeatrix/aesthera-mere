@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 import TreatmentListingPage from "@/components/TreatmentListingPage";
 import TreatmentRouteFallback from "@/components/TreatmentRouteFallback";
 import { getPublicTreatmentCategories, getPublicTreatmentGroup } from "@/lib/public-content";
+import { getLegacyTreatmentRedirect } from "@/data/treatments";
 
 type Props = PageProps<"/treatments/[category]/[subcategory]">;
 
@@ -36,9 +37,8 @@ export default function SubcategoryPage({ params }: Props) {
 
 async function SubcategoryContent({ params }: Pick<Props, "params">) {
   const { category: categorySlug, subcategory } = await params;
-  if (categorySlug === "skin-radiance" && (subcategory === "premium-facials" || subcategory === "elite-facials")) {
-    redirect("/treatments/skin-radiance/premium-elite-facials");
-  }
+  const legacyDestination = getLegacyTreatmentRedirect(categorySlug, subcategory);
+  if (legacyDestination) permanentRedirect(legacyDestination);
   const result = await getPublicTreatmentGroup(categorySlug, subcategory);
   if (!result) notFound();
   return <TreatmentListingPage category={result.category} group={result.group} />;

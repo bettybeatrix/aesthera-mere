@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 import TreatmentDetailPage from "@/components/TreatmentDetailPage";
 import TreatmentRouteFallback from "@/components/TreatmentRouteFallback";
 import { getPublicTreatmentCategories, getPublicTreatment } from "@/lib/public-content";
+import { getLegacyTreatmentRedirect } from "@/data/treatments";
 
 type Props = PageProps<"/treatments/[category]/[subcategory]/[treatment]">;
 
@@ -39,12 +40,8 @@ export default function TreatmentPage({ params }: Props) {
 
 async function TreatmentContent({ params }: Pick<Props, "params">) {
   const { category: categorySlug, subcategory, treatment: treatmentSlug } = await params;
-  if (categorySlug === "skin-radiance" && (subcategory === "premium-facials" || subcategory === "elite-facials")) {
-    const legacyResult = await getPublicTreatment(categorySlug, "premium-elite-facials", treatmentSlug);
-    if (legacyResult) {
-      redirect(`/treatments/skin-radiance/premium-elite-facials/${treatmentSlug}`);
-    }
-  }
+  const legacyDestination = getLegacyTreatmentRedirect(categorySlug, subcategory, treatmentSlug);
+  if (legacyDestination) permanentRedirect(legacyDestination);
   const result = await getPublicTreatment(categorySlug, subcategory, treatmentSlug);
   if (!result) notFound();
   return <TreatmentDetailPage category={result.category} group={result.group} treatment={result.treatment} />;
