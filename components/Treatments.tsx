@@ -27,7 +27,7 @@ export default function Treatments({ categories }: { categories: TreatmentCatego
               <article key={category.slug} data-motion="card" data-motion-delay={String(100 + i * 90)} className="group relative">
                 <div data-motion="image" className="relative aspect-[3/4] overflow-hidden rounded-xl bg-[#80755F] shadow-[0_12px_28px_rgba(76,85,52,0.12)]">
                   <Image
-                    src={category.image}
+                    src={category.cardImage ?? category.image}
                     alt=""
                     fill
                     quality={90}

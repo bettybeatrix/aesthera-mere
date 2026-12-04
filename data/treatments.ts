@@ -30,6 +30,7 @@ export type TreatmentCategory = {
   name: string;
   introduction: string;
   image: string;
+  cardImage?: string;
   groups: TreatmentGroup[];
 };
 
@@ -492,6 +493,7 @@ export const treatmentCategories: TreatmentCategory[] = [
     name: "Skin Enhancements",
     introduction: "Refine texture, clarity, and glow with treatments selected around your skin's individual needs.",
     image: "/images/treatments/treatment4.png",
+    cardImage: "/images/treatments/treatment3.png",
     groups: [
       { slug: "premium-elite-facials", title: "Premium & Elite Facials", description: "Essential and elevated facial care for hydration, clarity, and renewed radiance.", image: "/images/treatments/pf1.png", treatments: premiumEliteFacials },
       { slug: "laser-treatments", title: "Laser Treatments", description: "Advanced skin-focused treatment options.", image: "/images/treatments/treatment1.png", treatments: laserTreatments },
@@ -507,6 +509,7 @@ export const treatmentCategories: TreatmentCategory[] = [
     name: "Facial Enhancements",
     introduction: "Explore physician-led options for facial definition, balance, and natural-looking volume.",
     image: "/images/treatments/treatment3.png",
+    cardImage: "/images/treatments/treatment4.png",
     groups: [
       { slug: "botox-treatments", title: "TheraTox / Botox Services", description: "Consultation-led options for expression lines and facial balance.", image: "/images/treatments/treatment3.png", treatments: botoxTreatments },
       { slug: "dermal-fillers", title: "Dermal & Lip Fillers", description: "Personalized treatments focused on proportion and volume.", image: "/images/treatments/pf3.png", treatments: dermalLipFillers },
@@ -518,6 +521,7 @@ export const treatmentCategories: TreatmentCategory[] = [
     name: "Body Contouring",
     introduction: "Explore body treatments designed around contour, muscle tone, and personalized sculpting goals.",
     image: "/images/treatments/treatment2.png",
+    cardImage: "/images/treatments/body-contouring-card.png",
     groups: [
       { slug: "body-sculpting", title: "Body Contouring & Fat Reduction", description: "Body-focused treatments for contour and definition.", image: "/images/treatments/treatment4.png", treatments: bodyContouringFatReduction },
       { slug: "muscle-toning", title: "Muscle Toning", description: "Treatment options focused on muscle definition.", image: "/images/treatments/pf3.png", treatments: muscleToning },
