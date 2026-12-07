@@ -75,8 +75,22 @@ under `public/images/results/photos`; no photos are uploaded to Supabase.
 
 The public Results gallery, matching homepage highlights, and admin Results list
 read published groups from Supabase on the server. The first three combined-image
-homepage highlights remain the existing website assets. Admin Results edits remain
-browser drafts until secure publishing is added.
+homepage highlights remain the existing website assets. Apply
+`supabase/migrations/20261207060000_result_photo_permissions.sql` to add the private
+permission reference field, then run:
+
+```bash
+node --env-file=.env.local scripts/setup-result-storage.mjs
+```
+
+On `http://localhost:3000/admin/results` while `npm run dev` is running, adding,
+editing, or removing a result saves to Supabase. Replacing a before or after photo
+uploads it to the private `result-images` bucket. New and replacement patient photos
+require a permission reference, kept out of public result data and visible in the
+local admin editor only. The public image route
+serves an uploaded photo only while a published result references it. Existing website
+photos stay under `public/images/results/photos`. Reload the public Results page to
+see saved changes. Production result writes remain disabled until admin access is added.
 
 ### Promotions local editor
 
