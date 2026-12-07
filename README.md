@@ -50,8 +50,9 @@ saved schedule or leave information. Save afterward to keep that copy as a draft
 
 The Doctors table was created in the Aesthera Mère Supabase project and seeded with
 the three public doctor profiles on December 7, 2026. For a new environment, apply
-`supabase/migrations/20261207020000_doctor_profiles.sql` in the Supabase SQL Editor,
-then seed the current public profiles with:
+`supabase/migrations/20261207020000_doctor_profiles.sql` and then
+`supabase/migrations/20261207030000_doctor_home_cards.sql` in the Supabase SQL
+Editor. Seed the current public profiles with:
 
 ```bash
 node --env-file=.env.local scripts/seed-doctor-profiles.mjs
@@ -59,9 +60,9 @@ node --env-file=.env.local scripts/seed-doctor-profiles.mjs
 
 The seed inserts only missing doctor IDs; it does not replace existing rows. Row level
 security is enabled and browser roles have no table access. The public Doctors page
-reads published profiles from Supabase on the server. The admin editor starts with
-those profiles but still saves changes only as browser drafts until admin access and
-publishing are added. The homepage doctor cards retain their existing summaries.
+and homepage doctor cards read published profiles from Supabase on the server. The
+admin editor starts with those profiles but still saves changes only as browser drafts
+until admin access and publishing are added.
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 

@@ -3,7 +3,7 @@ import { treatmentCategories, type TreatmentCategory } from "@/data/treatments";
 import { treatmentResults, type TreatmentResult } from "@/data/results";
 import { featuredTestimonials, supportingTestimonials } from "@/data/testimonials";
 import { FAQ_ITEMS, type FAQItem } from "@/app/faq/faqData";
-import { homeDoctorSeeds } from "@/data/doctor-page";
+import type { HomeDoctor } from "@/data/doctor-page";
 import { getDoctorProfiles } from "@/lib/doctors";
 import { getPromos, PROMOTIONS } from "@/lib/promos";
 
@@ -85,8 +85,15 @@ export async function getPublicDoctorPageProfiles() {
   }));
 }
 
-export async function getHomeDoctors() {
-  return homeDoctorSeeds;
+export async function getHomeDoctors(): Promise<HomeDoctor[]> {
+  const profiles = await getDoctorProfiles();
+  return profiles.map((doctor) => ({
+    id: doctor.id,
+    name: doctor.shortName || doctor.name,
+    specialty: doctor.title,
+    credentials: doctor.homeSummary,
+    image: doctor.homeImage || doctor.image,
+  }));
 }
 
 export async function getPublicClinicDetails() {

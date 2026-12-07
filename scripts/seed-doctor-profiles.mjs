@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { doctorPageSeeds } from "../data/doctor-page.ts";
+import { doctorPageSeeds, homeDoctorSeeds } from "../data/doctor-page.ts";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SECRET_KEY;
@@ -15,7 +15,10 @@ const slugs = {
 const { data: existing, error: readError } = await db.from("doctor_profiles").select("id");
 if (readError) throw new Error(`Unable to read doctor_profiles: ${readError.code || readError.message}`);
 const existingIds = new Set(existing.map((item) => item.id));
+const homeById = new Map(homeDoctorSeeds.map((doctor) => [doctor.id, doctor]));
 const rows = doctorPageSeeds.filter((doctor) => !existingIds.has(doctor.id)).map((doctor, index) => ({
+  home_summary: homeById.get(doctor.id)?.credentials ?? "",
+  home_image: homeById.get(doctor.id)?.image === doctor.image ? "" : homeById.get(doctor.id)?.image ?? "",
   id: doctor.id,
   slug: slugs[doctor.id],
   name: doctor.name.trim(),

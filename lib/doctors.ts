@@ -12,6 +12,8 @@ type DoctorRow = {
   title: string;
   tagline: string;
   image: string;
+  home_summary: string;
+  home_image: string;
   biography: string[];
   expertise: string[];
   credentials: string[];
@@ -25,7 +27,7 @@ type DoctorRow = {
   updated_at: string;
 };
 
-const columns = "id,slug,name,short_name,title,tagline,image,biography,expertise,credentials,affiliations,leave_start_date,leave_end_date,weekly_schedule,schedule_verified,sort_order,created_at,updated_at";
+const columns = "id,slug,name,short_name,title,tagline,image,home_summary,home_image,biography,expertise,credentials,affiliations,leave_start_date,leave_end_date,weekly_schedule,schedule_verified,sort_order,created_at,updated_at";
 
 /** Only published profiles are returned because the admin page has no login yet. */
 export async function getDoctorProfiles(): Promise<DoctorProfile[]> {
@@ -52,6 +54,8 @@ export async function getDoctorProfiles(): Promise<DoctorProfile[]> {
     title: row.title,
     tagline: row.tagline,
     image: row.image,
+    homeSummary: row.home_summary,
+    homeImage: row.home_image,
     biography: row.biography,
     expertise: row.expertise,
     credentials: row.credentials,

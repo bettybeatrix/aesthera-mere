@@ -10,10 +10,16 @@ import Promos from "@/components/Promos";
 import Consultation from "@/components/Consultation";
 import Footer from "@/components/Footer";
 import { getHomeDoctors, getHomePromotions, getHomeResults, getPublicTestimonials, getPublicTreatmentCategories } from "@/lib/public-content";
+import { Suspense } from "react";
+
+async function HomeDoctors() {
+  const doctors = await getHomeDoctors();
+  return <div data-scroll-reveal="up"><MeetOurDoctors doctors={doctors} /></div>;
+}
 
 export default async function Home() {
-  const [doctors, treatments, results, testimonials, promotions] = await Promise.all([
-    getHomeDoctors(), getPublicTreatmentCategories(), getHomeResults(), getPublicTestimonials(), getHomePromotions(),
+  const [treatments, results, testimonials, promotions] = await Promise.all([
+    getPublicTreatmentCategories(), getHomeResults(), getPublicTestimonials(), getHomePromotions(),
   ]);
   return (
     <>
@@ -24,9 +30,9 @@ export default async function Home() {
         <Hero />
 
         {/* 2. Meet Our Doctors */}
-        <div data-scroll-reveal="up">
-          <MeetOurDoctors doctors={doctors} />
-        </div>
+        <Suspense fallback={<div className="min-h-[520px] bg-[#FFFCF3]" aria-label="Loading doctors" />}>
+          <HomeDoctors />
+        </Suspense>
 
         {/* 3. Our Treatments */}
         <div data-scroll-reveal="up">

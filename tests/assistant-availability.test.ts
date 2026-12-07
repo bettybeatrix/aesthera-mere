@@ -5,7 +5,7 @@ import { asksAvailabilityQuestion, asksDoctorAvailability, doctorAvailabilityCon
 import type { DoctorProfile } from "../types/doctor.ts";
 
 const doctor = (id: string, name: string, shortName: string): DoctorProfile => ({
-  id, slug: id, name, shortName, title: "Aesthetic Physician", tagline: "", image: "",
+  id, slug: id, name, shortName, title: "Aesthetic Physician", tagline: "", image: "", homeSummary: "", homeImage: "",
   biography: [], expertise: [], credentials: [], affiliations: [], leaveStartDate: null, leaveEndDate: null,
   weeklySchedule: [{ day: "Friday", enabled: true, startTime: "09:00", endTime: "17:00" }],
   scheduleVerified: false, sortOrder: 1, createdAt: "", updatedAt: "",

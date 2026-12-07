@@ -17,6 +17,8 @@ const emptyForm: DoctorProfileInput = {
   title: "Aesthetic Physician",
   tagline: "",
   image: "",
+  homeSummary: "",
+  homeImage: "",
   biography: [],
   expertise: [],
   credentials: [],
@@ -26,7 +28,7 @@ const emptyForm: DoctorProfileInput = {
   weeklySchedule: [],
   sortOrder: 99,
 };
-const STORAGE_KEY = "aesthera-admin-doctors-v2";
+const STORAGE_KEY = "aesthera-admin-doctors-v3";
 const BLANK_PORTRAIT = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 
 function isDoctorProfiles(value: unknown): value is DoctorProfile[] {
@@ -39,6 +41,8 @@ function isDoctorProfiles(value: unknown): value is DoctorProfile[] {
     typeof item.title === "string" &&
     typeof item.tagline === "string" &&
     typeof item.image === "string" &&
+    typeof item.homeSummary === "string" &&
+    typeof item.homeImage === "string" &&
     isStringArray(item.biography) &&
     isStringArray(item.expertise) &&
     isStringArray(item.credentials) &&
@@ -144,6 +148,8 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
       title: doctor.title,
       tagline: doctor.tagline,
       image: doctor.image,
+      homeSummary: doctor.homeSummary,
+      homeImage: doctor.homeImage,
       biography: doctor.biography,
       expertise: doctor.expertise,
       credentials: doctor.credentials,
@@ -168,7 +174,8 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
     setForm((current) => ({
       ...current,
       name: website.name.trim(), shortName: website.shortName, title: website.title,
-      tagline: website.tagline, image: website.image, biography: [...website.biography],
+      tagline: website.tagline, image: website.image, homeSummary: website.homeSummary,
+      homeImage: website.homeImage, biography: [...website.biography],
       expertise: [...website.expertise], credentials: [...website.credentials],
       affiliations: [...website.affiliations],
     }));
@@ -352,6 +359,11 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
                 </div>
   
                 <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase tracking-[0.1em] text-[#80755f]">Tagline</span><input value={form.tagline} onChange={(event) => update("tagline", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs outline-none focus:border-[#4f6442]" placeholder="Specialties or professional focus" /></label>
+                <div className="grid gap-3 rounded-2xl border border-[#334b39]/10 bg-[#f5f1e7] p-4">
+                  <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.1em] text-[#80755f]">Homepage doctor card</p>
+                  <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase tracking-[0.1em] text-[#80755f]">Short description</span><textarea rows={2} value={form.homeSummary} onChange={(event) => update("homeSummary", event.target.value)} className="w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 py-3 font-montserrat text-xs leading-5 outline-none focus:border-[#4f6442]" /></label>
+                  <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase tracking-[0.1em] text-[#80755f]">Card image path (optional)</span><input value={form.homeImage} onChange={(event) => update("homeImage", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs outline-none focus:border-[#4f6442]" placeholder="Uses the profile portrait when empty" /></label>
+                </div>
                 <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase tracking-[0.1em] text-[#80755f]">Biography (one paragraph per line)</span><textarea rows={4} value={lines(form.biography)} onChange={(event) => update("biography", parseLines(event.target.value))} className="w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 py-3 font-montserrat text-xs leading-6 outline-none focus:border-[#4f6442]" placeholder="Doctor biography..." /></label>
   
                 <div className="grid gap-3 sm:grid-cols-2">
