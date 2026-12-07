@@ -213,7 +213,7 @@ export default function ResultsWorkspace({ initialResults }: { initialResults: A
                   <div className="min-w-0"><h2 className="truncate font-seasons text-xl text-[#4C5534]">{item.title}</h2><p className="mt-1 font-montserrat text-[9px] text-[#80755F]">{item.view}</p></div>
                   <div className="flex shrink-0 gap-2">
                     <button type="button" onClick={() => openEdit(item)} disabled={saving} className="min-h-9 rounded-full border border-[#4C5534]/20 px-3.5 font-montserrat text-[8px] font-bold uppercase text-[#4C5534] transition-colors hover:bg-[#E8EEE3] disabled:opacity-50">Edit</button>
-                    <button type="button" onClick={() => setPendingDelete(item)} disabled={saving} aria-label={"Remove " + item.title + " " + item.view} className="grid h-9 w-9 place-items-center rounded-full border border-[#8A5148]/20 text-[#8A5148] transition-colors hover:bg-[#F5E9E4] disabled:opacity-50"><Icon><path d="M4 7h16M10 11v6M14 11v6M5 7V4h6v3" /></Icon></button>
+                    <button type="button" onClick={() => setPendingDelete(item)} disabled={saving} aria-label={"Remove " + item.title + " " + item.view} className="grid h-9 w-9 place-items-center rounded-full border border-[#8A5148]/20 text-[#8A5148] transition-colors hover:bg-[#F5E9E4] disabled:opacity-50"><Icon><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3" /></Icon></button>
                   </div>
                 </div>
               </article>)}
