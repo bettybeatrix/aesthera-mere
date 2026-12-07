@@ -224,7 +224,7 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
               >
                 {label}
                 <ChevronRightIcon className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-              </a>
+              </a> 
             ))}
           </div>
         </div>
@@ -232,3 +232,4 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
     </section>
   );
 }
+ 
