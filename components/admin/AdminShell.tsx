@@ -195,7 +195,6 @@ function AdminSessionGate({ children }: { children: ReactNode }) {
 function AdminWorkspaceShell({ children, onLogout }: { children: ReactNode; onLogout: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
-  const websiteWorkspace = ["doctors", "treatments", "promotions", "results", "testimonials", "content"].some((section) => pathname === `/admin/${section}`);
   const bookingWorkspace = ["/admin", "/admin/appointments", "/admin/calendar", "/admin/patients"].includes(pathname);
 
   useEffect(() => {
@@ -239,7 +238,7 @@ function AdminWorkspaceShell({ children, onLogout }: { children: ReactNode; onLo
           </div>
         </header>
 
-        {(websiteWorkspace || bookingWorkspace) && <p className="mx-5 mt-4 rounded-xl border border-[#80755F]/20 bg-[#F7F2E8] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#4C5534] sm:mx-8 lg:mx-10">{websiteWorkspace ? "Website content here is a browser-saved admin reference. Changes do not update the public website." : "This clinic workspace uses browser-saved sample records. Website booking requests are stored separately and do not appear here yet."}</p>}
+        {bookingWorkspace && <p className="mx-5 mt-4 rounded-xl border border-[#80755F]/20 bg-[#F7F2E8] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#4C5534] sm:mx-8 lg:mx-10">This clinic workspace uses browser-saved sample records. Website booking requests are stored separately and do not appear here yet.</p>}
         {children}
       </div>
     </div>
