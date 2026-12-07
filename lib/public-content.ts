@@ -6,7 +6,7 @@ import { featuredTestimonials, supportingTestimonials } from "@/data/testimonial
 import { FAQ_ITEMS, type FAQItem } from "@/app/faq/faqData";
 import type { HomeDoctor } from "@/data/doctor-page";
 import { getDoctorProfiles } from "@/lib/doctors";
-import { getPromos, PROMOTIONS } from "@/lib/promos";
+import { getPromos } from "@/lib/promos";
 
 /** Public page data boundary. Current values are the existing frontend seeds. */
 export async function getPublicTreatmentCategories(): Promise<TreatmentCategory[]> {
@@ -117,7 +117,7 @@ export async function getPublicClinicDetails() {
 export const getPublicPromotions = getPromos;
 
 export async function getHomePromotions() {
-  return PROMOTIONS;
+  return getPromos();
 }
 
 export type HomeResult =

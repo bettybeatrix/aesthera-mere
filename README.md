@@ -78,6 +78,30 @@ read published groups from Supabase on the server. The first three combined-imag
 homepage highlights remain the existing website assets. Admin Results edits remain
 browser drafts until secure publishing is added.
 
+### Promotions local editor
+
+The Promotions table was created in the Aesthera Mère Supabase project and seeded
+with the 17 current website offers on December 7, 2026. For a new environment,
+apply `supabase/migrations/20261207050000_promotions.sql`, then run:
+
+```bash
+node --env-file=.env.local scripts/seed-promotions.mjs
+node --env-file=.env.local scripts/setup-promotion-storage.mjs
+```
+
+The seed inserts only missing offer IDs. Existing website photos stay in
+`public/images/promotions`; newly selected photos are uploaded to the public
+`promotion-images` Supabase Storage bucket. The public Promotions page and homepage
+read published, current offers from Supabase. On `http://localhost:3000/admin/promotions`
+while `npm run dev` is running, adding or editing a promotion, changing its picture,
+activating or deactivating it, and removing it save to Supabase. Reload a public page
+to see the change. Removed offers are unpublished, so they no longer appear in admin
+or on the public site.
+
+The local editor route rejects writes in production and requests from other origins.
+Before deploying live admin editing, add admin authentication and authorization.
+The campaign banner and package pricing editors still save browser drafts only.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

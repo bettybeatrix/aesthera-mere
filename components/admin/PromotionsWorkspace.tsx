@@ -1,12 +1,13 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { PromoCard, PromoCategory, PromoCampaignSettings } from "@/types/promo";
 import { PricingTableBlock } from "@/components/admin/PricingTableBlock";
 import PromoCampaignHero from "@/components/promos/PromoCampaignHero";
 import type { PricingTable } from "@/types/promo";
-import { isRecord, isStringArray, useAdminLocalStorage } from "@/lib/admin-local-storage";
+import { isRecord, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
 type Props = { initialPromos: PromoCard[]; initialPricingTables: PricingTable[]; initialCampaign: PromoCampaignSettings };
 type PromoForm = Omit<PromoCard, "id">;
@@ -27,30 +28,8 @@ const categories: { value: Exclude<PromoCategory, "all">; label: string }[] = [
   { value: "injectables", label: "Injectables" },
   { value: "contour", label: "Lifting & Contouring" },
 ];
-const PROMOS_STORAGE_KEY = "aesthera-admin-promotions-v1";
 const PRICING_STORAGE_KEY = "aesthera-admin-pricing-tables-v1";
 const CAMPAIGN_STORAGE_KEY = "aesthera-admin-promo-campaign-v1";
-
-function isPromoCards(value: unknown): value is PromoCard[] {
-  return Array.isArray(value) && value.every((item) =>
-    isRecord(item) &&
-    typeof item.id === "string" &&
-    typeof item.title === "string" &&
-    categories.some((category) => category.value === item.category) &&
-    typeof item.categoryLabel === "string" &&
-    typeof item.badge === "string" &&
-    typeof item.subtitle === "string" &&
-    (item.promoPrice === undefined || typeof item.promoPrice === "number") &&
-    (item.regularPrice === undefined || typeof item.regularPrice === "number") &&
-    typeof item.description === "string" &&
-    (item.recommendedFor === undefined || isStringArray(item.recommendedFor)) &&
-    isStringArray(item.inclusions) &&
-    typeof item.image === "string" &&
-    (item.terms === undefined || isStringArray(item.terms)) &&
-    typeof item.publishedAt === "string" &&
-    (item.isActive === undefined || typeof item.isActive === "boolean"),
-  );
-}
 
 function isPricingTables(value: unknown): value is PricingTable[] {
   return Array.isArray(value) && value.every((table) =>
@@ -93,12 +72,9 @@ function Icon({ children }: { children: React.ReactNode }) {
 }
 
 export default function PromotionsWorkspace({ initialPromos, initialPricingTables, initialCampaign }: Props) {
-  const [promos, setPromos, , promosStorageError] = useAdminLocalStorage(
-    PROMOS_STORAGE_KEY,
-    initialPromos,
-    "Promotion changes",
-    isPromoCards,
-  );
+  const router = useRouter();
+  const [promos, setPromos] = useState(initialPromos);
+  const [saving, setSaving] = useState(false);
   const [pricingTables, setPricingTables, , pricingStorageError] = useAdminLocalStorage(
     PRICING_STORAGE_KEY,
     initialPricingTables,
@@ -119,10 +95,9 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<PromoForm>(blank);
   const [imagePreview, setImagePreview] = useState("");
-  const [previewDetailsOpen, setPreviewDetailsOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [pendingDelete, setPendingDelete] = useState<PromoCard | null>(null);
-  const storageError = [promosStorageError, pricingStorageError, campaignStorageError].filter(Boolean).join(" ");
+  const storageError = [pricingStorageError, campaignStorageError].filter(Boolean).join(" ");
 
   useEffect(() => {
     queueMicrotask(() => setTodayDate(new Date().toISOString().slice(0, 10)));
@@ -183,7 +158,18 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
     reader.readAsDataURL(file);
   }
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function persistPromo(promo: PromoCard): Promise<PromoCard> {
+    const response = await fetch("/api/admin/promotions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ promo }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Unable to save promotion.");
+    return result.promo as PromoCard;
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form.title.trim() || !form.categoryLabel.trim() || !form.badge.trim() || !form.image.trim()) {
       setNotice("Title, category label, badge and image are required.");
@@ -193,21 +179,34 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
       setNotice("Please enter a valid offer end date.");
       return;
     }
-    const now = new Date().toISOString();
-    if (editingId) {
-      setPromos((current) => current.map((item) => item.id === editingId ? { ...item, ...form } : item));
-      setNotice("Promotion updated.");
-    } else {
-      setPromos((current) => [...current, { ...form, id: `promo-${Date.now()}` }]);
-      setNotice("Promotion added.");
+    setSaving(true);
+    try {
+      const saved = await persistPromo({ ...form, id: editingId ?? `promo-${Date.now()}` });
+      setPromos((current) => editingId
+        ? current.map((item) => item.id === editingId ? saved : item)
+        : [...current, saved]);
+      closeForm();
+      setNotice("Promotion saved to Supabase. Reload the public page to see the change.");
+      router.refresh();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to save promotion.");
+    } finally {
+      setSaving(false);
     }
-    closeForm();
-    void now;
   }
 
-  function toggleActive(promo: PromoCard) {
-    setPromos((current) => current.map((item) => item.id === promo.id ? { ...item, isActive: item.isActive === false } : item));
-    setNotice(`${promo.title} marked ${promo.isActive === false ? "active" : "inactive"}.`);
+  async function toggleActive(promo: PromoCard) {
+    setSaving(true);
+    try {
+      const saved = await persistPromo({ ...promo, isActive: promo.isActive === false });
+      setPromos((current) => current.map((item) => item.id === promo.id ? saved : item));
+      setNotice(`${promo.title} saved as ${saved.isActive === false ? "inactive" : "active"} in Supabase.`);
+      router.refresh();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to update promotion.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   function addPricingTable() {
@@ -242,28 +241,31 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
     } : table));
   }
 
-  function confirmDelete() {
+  async function confirmDelete() {
     if (!pendingDelete) return;
-    setPromos((current) => current.filter((item) => item.id !== pendingDelete.id));
-    setPendingDelete(null);
-    setNotice("Promotion removed.");
+    setSaving(true);
+    try {
+      const response = await fetch("/api/admin/promotions", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: pendingDelete.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to remove promotion.");
+      setPromos((current) => current.filter((item) => item.id !== pendingDelete.id));
+      setPendingDelete(null);
+      setNotice("Promotion removed from the public website and Supabase list.");
+      router.refresh();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to remove promotion.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   const activeCount = promos.filter((promo) => !isExpired(promo, todayDate) && promo.isActive !== false).length;
   const inactiveCount = promos.filter((promo) => promo.isActive === false && !isExpired(promo, todayDate)).length;
   const expiredCount = promos.filter((promo) => isExpired(promo, todayDate)).length;
-
-    const previewPromo: PromoCard = {
-    ...form,
-    id: editingId ?? "promotion-preview",
-    title: form.title || "Your promotion title",
-    categoryLabel: form.categoryLabel || categories.find((item) => item.value === form.category)?.label || "Category",
-    badge: form.badge || "BEReady Holiday Deal",
-    subtitle: form.subtitle || "Your promotion subtitle",
-    description: form.description || "Your offer description will appear here.",
-    inclusions: form.inclusions?.length ? form.inclusions : ["Your offer inclusions will appear here."],
-    image: imagePreview || form.image || "/images/promotions/beready-holiday-deals.jpg",
-  };
 
   const promotionForm = formOpen ? (
           <section className="promo-form-reveal rounded-[22px] border border-[#80755F]/20 bg-[#F7F1E6] p-5 shadow-[0_10px_32px_rgba(51,75,57,0.055)] sm:p-7">
@@ -330,30 +332,10 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
                 <div className="rounded-2xl border border-dashed border-[#80755F]/25 bg-[#F5F1E7] p-4">{imagePreview && <div className="relative mt-1 h-36 w-36 overflow-hidden rounded-xl">{imagePreview.startsWith("/") ? <Image src={imagePreview} alt="Promotion preview" fill sizes="144px" className="object-cover" /> : <Image src={imagePreview} alt="Promotion preview" fill sizes="144px" className="object-cover" unoptimized />}</div>}<input type="file" accept="image/*" onChange={handleImage} className="mt-3 block w-full font-montserrat text-[10px] text-[#80755F] file:mr-3 file:rounded-full file:border-0 file:bg-[#4C5534] file:px-4 file:py-2 file:font-montserrat file:text-[9px] file:font-semibold file:text-white" /></div>
               </section>
 
-              <div className="flex justify-end border-t border-[#80755F]/15 pt-5"><button type="submit" className="min-h-11 rounded-full bg-[#4C5534] px-6 font-montserrat text-[10px] font-semibold uppercase tracking-[0.1em] text-white">{editingId ? "Save changes" : "Add promotion"}</button></div>
+              <div className="flex justify-end border-t border-[#80755F]/15 pt-5"><button type="submit" disabled={saving} className="min-h-11 rounded-full bg-[#4C5534] px-6 font-montserrat text-[10px] font-semibold uppercase tracking-[0.1em] text-white disabled:opacity-50">{saving ? "Saving…" : editingId ? "Save changes" : "Add promotion"}</button></div>
             </form>
           </section>
   ) : null;
-
-  const previewPromos = useMemo(() => {
-    if (!formOpen) return promos;
-    const previewItem: PromoCard = {
-      ...form,
-      id: editingId ?? "admin-promotion-preview",
-      title: form.title || "Your promotion title",
-      categoryLabel: form.categoryLabel || categories.find((item) => item.value === form.category)?.label || "Category",
-      badge: form.badge || "BEReady Holiday Deal",
-      subtitle: form.subtitle || "Your promotion subtitle",
-      description: form.description || "Your offer description will appear here.",
-      inclusions: form.inclusions?.length ? form.inclusions : ["Your offer inclusions will appear here."],
-      image: imagePreview || form.image || "/images/promotions/promo1.png",
-    };
-    return editingId
-      ? promos.map((item) => item.id === editingId ? previewItem : item)
-      : [...promos, previewItem];
-  }, [promos, formOpen, form, editingId, imagePreview]);
-
-  
 
   return (
     <>
@@ -368,12 +350,13 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
           <div>
             <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">Website management</p>
             <h1 className="mt-2 font-seasons text-[clamp(2.2rem,4vw,3.2rem)] leading-none text-[#4C5534]">Promotions</h1>
+            <p className="mt-3 font-montserrat text-[10px] leading-5 text-[#80755F]">Promotion cards and images save to Supabase while testing locally. The campaign banner and package tables remain browser drafts.</p>
           </div>
 
         </div>
       </header>
       {storageError && <p role="alert" className="mx-auto mt-4 max-w-[1280px] rounded-xl border border-[#9a4d42]/20 bg-[#f7e9e5] px-4 py-3 font-montserrat text-[10px] text-[#8d4a40]">{storageError}</p>}
-      <PromoCampaignHero campaign={campaign} editable onChange={setCampaign} onSave={() => setNotice("Campaign banner updated in the editor.")} />
+      <PromoCampaignHero campaign={campaign} editable onChange={setCampaign} onSave={() => setNotice("Campaign banner saved as a browser draft only.")} />
       <section className="mx-auto max-w-[1280px] px-6 py-7 md:px-10">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <article className="rounded-[18px] border border-[#80755F]/15 bg-[#F7F2E8] px-5 py-4">
@@ -435,8 +418,8 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                   <button type="button" onClick={() => edit(promo)} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#4C5534] hover:bg-[#F5F1E7]">Edit details</button>
-                  <button type="button" onClick={() => toggleActive(promo)} disabled={expired} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#4C5534] hover:bg-[#F5F1E7] disabled:cursor-not-allowed disabled:opacity-40">{promo.isActive === false ? "Activate" : "Deactivate"}</button>
-                  <button type="button" onClick={() => setPendingDelete(promo)} className="min-h-9 rounded-full border border-[#8A5148]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#8A5148] hover:bg-[#FBF0ED]">Remove</button>
+                  <button type="button" onClick={() => toggleActive(promo)} disabled={expired || saving} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#4C5534] hover:bg-[#F5F1E7] disabled:cursor-not-allowed disabled:opacity-40">{promo.isActive === false ? "Activate" : "Deactivate"}</button>
+                  <button type="button" onClick={() => setPendingDelete(promo)} disabled={saving} className="min-h-9 rounded-full border border-[#8A5148]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#8A5148] hover:bg-[#FBF0ED] disabled:opacity-40">Remove</button>
                 </div>
               </article>
               {editingId === promo.id && promotionForm && <div className="bg-[#F2EBDD] p-4 sm:p-5">{promotionForm}</div>}

@@ -22,9 +22,14 @@ async function HomeResults() {
   return <div data-scroll-reveal="up"><Results results={results} /></div>;
 }
 
+async function HomePromos() {
+  const promotions = await getHomePromotions();
+  return <div data-scroll-reveal="up"><Promos promotions={promotions} /></div>;
+}
+
 export default async function Home() {
-  const [treatments, testimonials, promotions] = await Promise.all([
-    getPublicTreatmentCategories(), getPublicTestimonials(), getHomePromotions(),
+  const [treatments, testimonials] = await Promise.all([
+    getPublicTreatmentCategories(), getPublicTestimonials(),
   ]);
   return (
     <>
@@ -60,9 +65,9 @@ export default async function Home() {
         </div>
 
         {/* 7. Our Promotions */}
-        <div data-scroll-reveal="up">
-          <Promos promotions={promotions} />
-        </div>
+        <Suspense fallback={<div className="min-h-[480px] bg-[#FFFCF3]" aria-label="Loading promotions" />}>
+          <HomePromos />
+        </Suspense>
 
         {/* 8. Ending Card */}
         <div data-scroll-reveal="up">
