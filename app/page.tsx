@@ -17,9 +17,14 @@ async function HomeDoctors() {
   return <div data-scroll-reveal="up"><MeetOurDoctors doctors={doctors} /></div>;
 }
 
+async function HomeResults() {
+  const results = await getHomeResults();
+  return <div data-scroll-reveal="up"><Results results={results} /></div>;
+}
+
 export default async function Home() {
-  const [treatments, results, testimonials, promotions] = await Promise.all([
-    getPublicTreatmentCategories(), getHomeResults(), getPublicTestimonials(), getHomePromotions(),
+  const [treatments, testimonials, promotions] = await Promise.all([
+    getPublicTreatmentCategories(), getPublicTestimonials(), getHomePromotions(),
   ]);
   return (
     <>
@@ -40,9 +45,9 @@ export default async function Home() {
         </div>
 
         {/* 4. Treatment Results */}
-        <div data-scroll-reveal="up">
-          <Results results={results} />
-        </div>
+        <Suspense fallback={<div className="min-h-[480px] bg-[#FFFCF3]" aria-label="Loading results" />}>
+          <HomeResults />
+        </Suspense>
 
         {/* 5. Client Testimonials */}
         <div data-scroll-reveal="up">

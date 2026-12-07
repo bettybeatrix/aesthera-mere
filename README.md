@@ -64,6 +64,20 @@ and homepage doctor cards read published profiles from Supabase on the server. T
 admin editor starts with those profiles but still saves changes only as browser drafts
 until admin access and publishing are added.
 
+### Treatment results
+
+The Results migration was applied to the Aesthera Mère Supabase project on December
+7, 2026. For a new environment, apply
+`supabase/migrations/20261207040000_treatment_results.sql` in the Supabase SQL
+Editor. It creates the Results table and inserts the seven treatment groups
+already shown on the website. Each before and after photo uses its existing file
+under `public/images/results/photos`; no photos are uploaded to Supabase.
+
+The public Results gallery, matching homepage highlights, and admin Results list
+read published groups from Supabase on the server. The first three combined-image
+homepage highlights remain the existing website assets. Admin Results edits remain
+browser drafts until secure publishing is added.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

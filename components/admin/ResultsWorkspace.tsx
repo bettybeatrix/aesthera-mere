@@ -2,14 +2,14 @@
 
 import Image from "next/image";
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { treatmentResults } from "@/data/results";
+import type { TreatmentResult } from "@/data/results";
 import { isRecord, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
 type ResultEntry = { id: string; title: string; view: string; before: string; after: string; sourcePages?: string; labelEvidence?: string; layout?: "side-by-side" | "stacked"; permissionReference?: string };
 type FormState = Omit<ResultEntry, "id">;
 const emptyForm: FormState = { title: "", view: "Front view", before: "", after: "", sourcePages: "", labelEvidence: "", layout: "side-by-side", permissionReference: "" };
 
-const initialEntries: ResultEntry[] = treatmentResults.flatMap((result) =>
+const resultEntries = (results: TreatmentResult[]): ResultEntry[] => results.flatMap((result) =>
   result.photos.map((photo, index) => ({
     id: `${result.id}-${index}`,
     title: result.title,
@@ -21,7 +21,7 @@ const initialEntries: ResultEntry[] = treatmentResults.flatMap((result) =>
     after: typeof photo.after === "string" ? photo.after : photo.after.src,
   })),
 );
-const STORAGE_KEY = "aesthera-admin-results-v1";
+const STORAGE_KEY = "aesthera-admin-results-v2";
 
 function isResultEntries(value: unknown): value is ResultEntry[] {
   return Array.isArray(value) && value.every((item) =>
@@ -38,7 +38,8 @@ function Icon({ children }: { children: React.ReactNode }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">{children}</svg>;
 }
 
-export default function ResultsWorkspace() {
+export default function ResultsWorkspace({ initialResults }: { initialResults: TreatmentResult[] }) {
+  const initialEntries = useMemo(() => resultEntries(initialResults), [initialResults]);
   const [items, setItems, , storageError] = useAdminLocalStorage(
     STORAGE_KEY,
     initialEntries,
@@ -100,8 +101,8 @@ export default function ResultsWorkspace() {
       return;
     }
     const message = editingId
-      ? "Result updated."
-      : "Result added.";
+      ? "Result draft updated in this browser."
+      : "Result draft added in this browser.";
     if (editingId) {
       setItems((current) => current.map((item) => item.id === editingId ? { ...item, ...form } : item));
     } else {
@@ -116,7 +117,7 @@ export default function ResultsWorkspace() {
     setItems((current) => current.filter((item) => item.id !== pendingDelete.id));
     if (editingId === pendingDelete.id) closeForm();
     setPendingDelete(null);
-    setNotice("Result removed.");
+    setNotice("Result removed from this browser's drafts.");
   }
 
   const resultForm = formOpen ? (
@@ -151,6 +152,7 @@ export default function ResultsWorkspace() {
             <div>
               <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">Website management</p>
               <h1 className="mt-2 font-seasons text-[clamp(2.2rem,4vw,3.2rem)] leading-none text-[#4C5534]">Results</h1>
+              <p className="mt-3 font-montserrat text-[10px] leading-5 text-[#80755F]">Published results load from Supabase. Edits here remain drafts in this browser.</p>
             </div>
             <div className="flex flex-wrap items-end gap-6">
               <div><p className="font-seasons text-3xl leading-none text-[#4C5534]">{items.length}</p><p className="mt-1.5 font-montserrat text-[8px] font-semibold uppercase tracking-[0.15em] text-[#80755F]">Comparisons</p></div>

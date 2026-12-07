@@ -1,6 +1,7 @@
 import type { StaticImageData } from "next/image";
 import { treatmentCategories, type TreatmentCategory } from "@/data/treatments";
-import { treatmentResults, type TreatmentResult } from "@/data/results";
+import type { TreatmentResult } from "@/data/results";
+import { getTreatmentResults } from "@/lib/results";
 import { featuredTestimonials, supportingTestimonials } from "@/data/testimonials";
 import { FAQ_ITEMS, type FAQItem } from "@/app/faq/faqData";
 import type { HomeDoctor } from "@/data/doctor-page";
@@ -58,7 +59,7 @@ export async function getPublicBookingTreatments(): Promise<BookingTreatmentOpti
 }
 
 export async function getPublicResults(): Promise<TreatmentResult[]> {
-  return treatmentResults;
+  return getTreatmentResults();
 }
 
 export async function getPublicTestimonials() {
