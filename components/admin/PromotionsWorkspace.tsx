@@ -15,7 +15,7 @@ const blank: PromoForm = {
   title: "", category: "facials", categoryLabel: "", badge: "", subtitle: "",
   promoPrice: undefined, promoPriceLabel: "", regularPrice: undefined, regularPriceLabel: "",
   savings: "", description: "", recommendedFor: [], inclusions: [], image: "",
-  bonusText: "", validity: "", validUntil: "", terms: [], sessions: "",
+  bonusText: "", complimentaryServices: [], validity: "", validUntil: "", terms: [], sessions: "",
   publishedAt: new Date(0).toISOString(), isActive: true,
 };
 
@@ -125,7 +125,7 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
   const storageError = [promosStorageError, pricingStorageError, campaignStorageError].filter(Boolean).join(" ");
 
   useEffect(() => {
-    setTodayDate(new Date().toISOString().slice(0, 10));
+    queueMicrotask(() => setTodayDate(new Date().toISOString().slice(0, 10)));
   }, []);
 
   const visible = useMemo(() => {
@@ -308,6 +308,7 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
                   <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Description</span><textarea rows={3} value={form.description} onChange={(event) => update("description", event.target.value)} className="w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 py-3 font-montserrat text-xs leading-6" /></label>
                   <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Package / sessions</span><input value={form.sessions ?? ""} onChange={(event) => update("sessions", event.target.value || undefined)} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
                   <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Bonus / free inclusions summary</span><input value={form.bonusText ?? ""} onChange={(event) => update("bonusText", event.target.value || undefined)} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
+                  <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Complimentary services (one per line; name | regular value)</span><textarea rows={3} value={(form.complimentaryServices ?? []).map((service) => `${service.name}${service.regularValue ? ` | ${service.regularValue}` : ""}`).join("\n")} onChange={(event) => update("complimentaryServices", parseLines(event.target.value).map((line) => { const [name, ...value] = line.split("|"); return { name: name.trim(), regularValue: value.join("|").trim() || undefined }; }))} className="w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 py-3 font-montserrat text-xs leading-6" /></label>
                   <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Recommended for (one per line)</span><textarea rows={3} value={lines(form.recommendedFor ?? [])} onChange={(event) => update("recommendedFor", parseLines(event.target.value))} className="w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 py-3 font-montserrat text-xs leading-6" /></label>
                   <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Inclusions (one per line)</span><textarea required rows={4} value={lines(form.inclusions)} onChange={(event) => update("inclusions", parseLines(event.target.value))} className="w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 py-3 font-montserrat text-xs leading-6" /></label>
                 </div>
@@ -320,6 +321,7 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
                   update("validUntil", value);
                   update("validity", value ? `Valid until ${new Date(value + "T12:00:00").toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric" })}.` : undefined);
                 }} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
+                <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Display validity text</span><input value={form.validity ?? ""} onChange={(event) => update("validity", event.target.value || undefined)} className="min-h-11 w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 font-montserrat text-xs" /></label>
                 <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Terms and conditions (one per line)</span><textarea rows={3} value={lines(form.terms ?? [])} onChange={(event) => update("terms", parseLines(event.target.value))} className="w-full rounded-xl border border-[#80755F]/20 bg-[#FBF7EF] px-3 py-3 font-montserrat text-xs leading-6" /></label>
               </section>
 

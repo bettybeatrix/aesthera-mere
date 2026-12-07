@@ -55,12 +55,14 @@ export const initialContentEntries: ContentEntry[] = [
     "Privacy Policy",
     "Privacy Policy",
     "Manage the clinic-approved privacy policy covering personal information collected through the website, purposes of processing, storage and retention, external services, data-subject rights, and privacy contact details. Review the full policy before publishing any changes.",
+    "draft",
   ),
   pageEntry(
     "terms",
     "Terms & Conditions",
     "Terms of Use",
     "Manage the clinic-approved website terms covering website information, appointments and inquiries, treatments and results, pricing and promotions, acceptable use, external services, intellectual property, disclaimers, and contact information. Review the full terms before publishing changes.",
+    "draft",
   ),
   pageEntry(
     "contact-details",

@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import DoctorsContent from "@/app/doctors/DoctorsContent";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import type { DoctorPageProfile } from "@/data/doctor-page";
 import type { DoctorProfile, DoctorProfileInput } from "@/types/doctor";
 import { isRecord, isStringArray, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
@@ -24,7 +26,8 @@ const emptyForm: DoctorProfileInput = {
   weeklySchedule: [],
   sortOrder: 99,
 };
-const STORAGE_KEY = "aesthera-admin-doctors-v1";
+const STORAGE_KEY = "aesthera-admin-doctors-v2";
+const BLANK_PORTRAIT = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 
 function isDoctorProfiles(value: unknown): value is DoctorProfile[] {
   return Array.isArray(value) && value.every((item) =>
@@ -82,6 +85,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
   const [form, setForm] = useState<DoctorProfileInput>(emptyForm);
   const [imagePreview, setImagePreview] = useState("");
   const [notice, setNotice] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [doctorPendingDelete, setDoctorPendingDelete] = useState<DoctorProfile | null>(null);
   const [availabilityDoctor, setAvailabilityDoctor] = useState<DoctorProfile | null>(null);
   const [workingSchedule, setWorkingSchedule] = useState<DoctorProfile["weeklySchedule"]>([]);
@@ -157,6 +161,34 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
   function update<K extends keyof DoctorProfileInput>(key: K, value: DoctorProfileInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
+
+  function useWebsiteDetails() {
+    const website = initialDoctors.find((profile) => profile.id === editingId);
+    if (!website) return;
+    setForm((current) => ({
+      ...current,
+      name: website.name.trim(), shortName: website.shortName, title: website.title,
+      tagline: website.tagline, image: website.image, biography: [...website.biography],
+      expertise: [...website.expertise], credentials: [...website.credentials],
+      affiliations: [...website.affiliations],
+    }));
+    setImagePreview(website.image);
+    setNotice("Website details copied into this draft. Save to keep them in this browser.");
+  }
+
+  const previewDoctors: DoctorPageProfile[] = useMemo(() => {
+    const current = isFormOpen
+      ? editingId
+        ? doctors.map((doctor) => doctor.id === editingId ? { ...doctor, ...form } : doctor)
+        : [...doctors, { ...form, id: "draft-doctor", createdAt: "", updatedAt: "" }]
+      : doctors;
+    return [...current].sort((a, b) => a.sortOrder - b.sortOrder).map((doctor) => ({
+      id: doctor.id, name: doctor.name || "New doctor", shortName: doctor.shortName,
+      title: doctor.title, tagline: doctor.tagline, image: doctor.image || BLANK_PORTRAIT,
+      bio: doctor.biography, expertise: doctor.expertise, credentials: doctor.credentials,
+      affiliations: doctor.affiliations,
+    }));
+  }, [doctors, editingId, form, isFormOpen]);
 
   function handleImage(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -247,6 +279,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
             <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">Website management</p>
             <h1 className="mt-2 font-seasons text-[clamp(2.2rem,4vw,3.2rem)] leading-none text-[#4C5534]">Doctors</h1>
           </div>
+          <button type="button" onClick={() => setPreviewOpen(true)} className="min-h-10 rounded-full border border-[#4c5534]/25 px-5 font-montserrat text-[9px] font-semibold uppercase text-[#4c5534]">Preview drafts</button>
         </div>
       </header>
       <div className="mx-auto max-w-[1280px] px-6 pt-7 md:px-10">
@@ -309,6 +342,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
                 </div>
                 <button type="button" onClick={closeForm} className="font-montserrat text-[9px] font-bold uppercase text-[#4f6442]">Close</button>
               </div>
+              <p className="mt-3 font-montserrat text-[10px] leading-5 text-[#80755f]">This is a browser-saved draft. Saving here does not change the public Doctors page.</p>
   
               <form onSubmit={saveDoctor} className="mt-5 space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -334,6 +368,8 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
                 </div>
   
                 <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#334b39]/10 pt-4">
+                  {initialDoctors.some((profile) => profile.id === editingId) && <button type="button" onClick={useWebsiteDetails} className="min-h-11 rounded-full border border-[#4c5534]/25 px-5 font-montserrat text-[9px] font-semibold uppercase text-[#4c5534]">Copy website details</button>}
+                  <button type="button" onClick={() => setPreviewOpen(true)} className="min-h-11 rounded-full border border-[#4c5534]/25 px-5 font-montserrat text-[9px] font-semibold uppercase text-[#4c5534]">Preview draft</button>
                   <button type="submit" className="min-h-11 rounded-full bg-[#4c5534] px-6 font-montserrat text-[10px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-[#3d472a]">{editingId ? "Save changes" : "Add profile"}</button>
                 </div>
               </form>
@@ -443,6 +479,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
           </section>
         </div>
       )}
+      {previewOpen && <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#FFFCF3]" role="dialog" aria-modal="true" aria-label="Doctor draft preview"><div className="sticky top-0 z-[110] flex items-center justify-between gap-3 border-b border-[#80755F]/20 bg-[#293b2e] px-5 py-3 text-white"><p className="font-montserrat text-[10px] font-semibold">Draft preview · visible only in this browser</p><button type="button" onClick={() => setPreviewOpen(false)} className="min-h-9 rounded-full border border-white/30 px-4 font-montserrat text-[9px] font-semibold uppercase">Close preview</button></div><div inert><DoctorsContent doctors={previewDoctors} /></div></div>}
       </div>
     </main>
   );

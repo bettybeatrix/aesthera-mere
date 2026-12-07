@@ -11,6 +11,7 @@ import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import type { BookingTreatmentOption } from "@/lib/public-content";
 import { CLASSPASS_URL } from "@/lib/classpass";
+import { BOOKING_TIME_SLOTS } from "@/lib/booking-request";
 
 type BookingModalProps = {
   onClose: () => void;
@@ -21,13 +22,6 @@ type BookingModalProps = {
 
 type AppointmentType = "consultation" | "treatment";
 type ConsultationType = "in-clinic" | "online";
-
-const timeSlots = [
-  "10:00 AM", "10:30 AM", "11:00 AM",
-  "11:30 AM", "1:00 PM", "1:30 PM",
-  "2:00 PM", "2:30 PM", "3:00 PM",
-  "3:30 PM", "4:00 PM",
-];
 
 const doctors = ["Dr. Dan", "Dr. Raine", "Dr. Ian"];
 
@@ -118,6 +112,9 @@ export default function BookingModal({
   const [privacy, setPrivacy] = useState(false);
   const [preview, setPreview] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [requestId, setRequestId] = useState("");
 
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
@@ -222,6 +219,28 @@ export default function BookingModal({
     setPreview(true);
   }
 
+  async function confirmRequest() {
+    if (submitting || submitted) return;
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      const response = await fetch("/api/booking-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ firstName, lastName, phone, email, date, time,
+          appointmentType, consultationType, treatment, doctor, notes, privacyAccepted: privacy }),
+      });
+      const result: { id?: string; error?: string } = await response.json();
+      if (!response.ok || !result.id) throw new Error(result.error || "Could not send your request.");
+      setRequestId(result.id);
+      setSubmitted(true);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Could not send your request. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/55 p-0 backdrop-blur-sm md:p-3 lg:items-center lg:p-0 xl:p-2"
@@ -275,8 +294,9 @@ export default function BookingModal({
               </span>
             </div>
             <p className="mt-3 font-montserrat text-[10px] font-medium uppercase tracking-[0.28em] text-[#80755F]">AESTHERA MÈRE</p>
-            <h2 id="booking-title" tabIndex={-1} className="mx-auto mt-1 font-seasons text-[33px] leading-[1.08] text-[#4C5534] outline-none">Your appointment request is ready.</h2>
+            <h2 id="booking-title" tabIndex={-1} className="mx-auto mt-1 font-seasons text-[33px] leading-[1.08] text-[#4C5534] outline-none">Your appointment request was sent.</h2>
             <p className="mx-auto mt-2 max-w-[560px] font-montserrat text-[12px] leading-5 text-[#777568]">The clinic team will still confirm your preferred doctor, date, and time.</p>
+            <p className="mt-1 font-montserrat text-[11px] text-[#777568]">Request reference: {requestId}</p>
 
             <div className="mt-4 rounded-[12px] border border-[#DAD2C2] bg-white p-4 text-left">
               <div className="flex items-center justify-between gap-3 border-b border-[#E3DDD1] pb-3">
@@ -330,9 +350,10 @@ export default function BookingModal({
                 <div><p className="text-[10px] uppercase text-[#80755F]">Additional Notes</p><p className="mt-1 break-words">{notes || "No additional notes provided."}</p></div>
               </div>
             </div>
+            {submitError && <p role="alert" className="mt-3 font-montserrat text-[12px] text-[#9a4d42]">{submitError}</p>}
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
               <button type="button" onClick={() => setPreview(false)} className="min-h-11 rounded-full border border-[#C9C6B8] px-6 font-montserrat text-[12px] text-[#4C5534] hover:bg-white sm:flex-1">Back to Booking</button>
-              <button type="button" onClick={() => setSubmitted(true)} className="min-h-11 rounded-full bg-[#4C5534] px-6 font-montserrat text-[12px] font-medium text-white hover:bg-[#39432D] sm:flex-[1.4]">Confirm Details</button>
+              <button type="button" disabled={submitting} onClick={() => void confirmRequest()} className="min-h-11 rounded-full bg-[#4C5534] px-6 font-montserrat text-[12px] font-medium text-white hover:bg-[#39432D] disabled:cursor-wait disabled:opacity-50 sm:flex-[1.4]">{submitting ? "Sending request…" : "Send Appointment Request"}</button>
             </div>
           </section>
         ) : (
@@ -381,7 +402,7 @@ export default function BookingModal({
                 <div className="border-t border-[#E3DDD1] pt-2 sm:border-l sm:border-t-0 sm:pl-2 sm:pt-0">
                   <h4 className="mb-1 text-center font-montserrat text-[10px] font-medium text-[#4C5534]">Preferred Time</h4>
                   <div className="grid max-h-48 grid-cols-3 gap-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin] sm:flex sm:flex-col sm:gap-0.5">
-                    {timeSlots.map((slot) => (
+                    {BOOKING_TIME_SLOTS.map((slot) => (
                       <button key={slot} type="button" disabled={!date} aria-pressed={time === slot} onClick={() => setTime(slot)} className={`min-h-9 rounded-[6px] px-1 font-montserrat text-[10px] transition sm:min-h-6 ${time === slot ? "bg-[#4C5534] font-semibold text-white" : "text-[#4C5534] hover:bg-[#F6F3ED]"} disabled:opacity-35`}>
                         {slot}
                       </button>

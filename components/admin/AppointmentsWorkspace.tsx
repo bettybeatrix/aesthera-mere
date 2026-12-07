@@ -54,7 +54,7 @@ function normalizeAppointment(item: Partial<Appointment> & { patient?: string })
   return {
     id: item.id ?? `APT-${Date.now().toString().slice(-6)}`, patientId: item.patientId, date: item.date ?? todayKey, time,
     client: item.client ?? item.patient ?? "Walk-in patient", treatment: item.treatment ?? "Consultation",
-    type: item.type ?? "Treatment", doctor: item.doctor ?? "Dr. Raine", status: item.status ?? "Pending",
+    type: item.type ?? "Treatment", consultationType: item.consultationType, doctor: item.doctor ?? "Dr. Raine", status: item.status ?? "Pending",
     source: item.source ?? "Admin overview", phone: item.phone ?? "", email: item.email ?? "", note: item.note ?? "Created from the admin overview.",
   };
 }
@@ -184,7 +184,7 @@ export default function AppointmentsWorkspace() {
     const next: Appointment = {
       id, date: String(data.get("date")), time: String(data.get("time")),
       client, treatment,
-      type: String(data.get("type")) as Appointment["type"], doctor: String(data.get("doctor")), status: editingAppointment?.status ?? "Pending",
+      type: String(data.get("type")) as Appointment["type"], consultationType: String(data.get("type")) === "Consultation" ? String(data.get("consultationType")) as Appointment["consultationType"] : undefined, doctor: String(data.get("doctor")), status: editingAppointment?.status ?? "Pending",
       source: String(data.get("source")), phone, email, note,
     };
     const changedBookingFields = editingAppointment

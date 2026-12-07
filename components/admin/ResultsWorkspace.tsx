@@ -5,15 +5,18 @@ import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { treatmentResults } from "@/data/results";
 import { isRecord, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
-type ResultEntry = { id: string; title: string; view: string; before: string; after: string };
+type ResultEntry = { id: string; title: string; view: string; before: string; after: string; sourcePages?: string; labelEvidence?: string; layout?: "side-by-side" | "stacked"; permissionReference?: string };
 type FormState = Omit<ResultEntry, "id">;
-const emptyForm: FormState = { title: "", view: "Front view", before: "", after: "" };
+const emptyForm: FormState = { title: "", view: "Front view", before: "", after: "", sourcePages: "", labelEvidence: "", layout: "side-by-side", permissionReference: "" };
 
 const initialEntries: ResultEntry[] = treatmentResults.flatMap((result) =>
   result.photos.map((photo, index) => ({
     id: `${result.id}-${index}`,
     title: result.title,
     view: photo.view,
+    sourcePages: result.sourcePages.join(", "),
+    labelEvidence: result.labelEvidence,
+    layout: photo.layout ?? "side-by-side",
     before: typeof photo.before === "string" ? photo.before : photo.before.src,
     after: typeof photo.after === "string" ? photo.after : photo.after.src,
   })),
@@ -63,7 +66,7 @@ export default function ResultsWorkspace() {
 
   function openEdit(item: ResultEntry) {
     setEditingId(item.id);
-    setForm({ title: item.title, view: item.view, before: item.before, after: item.after });
+    setForm({ title: item.title, view: item.view, before: item.before, after: item.after, sourcePages: item.sourcePages ?? "", labelEvidence: item.labelEvidence ?? "", layout: item.layout ?? "side-by-side", permissionReference: item.permissionReference ?? "" });
     setNotice("");
     setFormOpen(true);
   }
@@ -125,6 +128,10 @@ export default function ResultsWorkspace() {
       <form onSubmit={save} className="mt-6 grid gap-5 md:grid-cols-2">
         <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Treatment *</span><input required value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs outline-none focus:border-[#71835e] focus:ring-2 focus:ring-[#71835e]/10" placeholder="e.g. Ultraformer MPT" /></label>
         <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">View / area *</span><input required value={form.view} onChange={(event) => setForm((current) => ({ ...current, view: event.target.value }))} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs outline-none focus:border-[#71835e] focus:ring-2 focus:ring-[#71835e]/10" placeholder="e.g. Front view" /></label>
+        <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Comparison layout</span><select value={form.layout ?? "side-by-side"} onChange={(event) => setForm((current) => ({ ...current, layout: event.target.value as FormState["layout"] }))} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs"><option value="side-by-side">Side by side</option><option value="stacked">Stacked</option></select></label>
+        <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Source pages</span><input value={form.sourcePages ?? ""} onChange={(event) => setForm((current) => ({ ...current, sourcePages: event.target.value }))} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs" placeholder="e.g. 48, 49" /></label>
+        <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Treatment label evidence</span><textarea rows={2} value={form.labelEvidence ?? ""} onChange={(event) => setForm((current) => ({ ...current, labelEvidence: event.target.value }))} className="w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 py-3 font-montserrat text-xs" /></label>
+        <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Patient photo permission reference</span><input value={form.permissionReference ?? ""} onChange={(event) => setForm((current) => ({ ...current, permissionReference: event.target.value }))} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs" placeholder="Record where permission is documented" /></label>
         {(["before", "after"] as const).map((side) => <div key={side} className="rounded-2xl border border-[#4C5534]/12 bg-[#F5F1E7] p-4">
           <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.12em] text-[#80755f]">{side} photo *</p>
           {form[side] && <div className="relative mt-3 aspect-[4/3] overflow-hidden rounded-xl bg-white"><Image src={form[side]} alt={`${side} result preview`} fill sizes="(max-width: 768px) 90vw, 40vw" className="object-contain" unoptimized /></div>}

@@ -152,7 +152,7 @@ export default function ContentWorkspace({ initialEntries }: Props) {
       <div className="flex items-start justify-between gap-4 border-b border-[#4C5534]/12 pb-4">
         <div>
           <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">{editingId ? "Edit content" : "New content"}</p>
-          <h2 className="mt-2 font-seasons text-2xl text-[#4C5534]">{editingId ? "Update website content" : "Add website content"}</h2>
+          <h2 className="mt-2 font-seasons text-2xl text-[#4C5534]">{editingId ? "Update content reference" : "Add content reference"}</h2>
         </div>
         <button type="button" onClick={closeForm} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[9px] font-bold uppercase text-[#718071] transition-colors hover:bg-[#F4F1E8]">Close</button>
       </div>
@@ -166,7 +166,7 @@ export default function ContentWorkspace({ initialEntries }: Props) {
             </select>
           </label>
           <label className="block">
-            <span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Publishing status</span>
+            <span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Workspace status</span>
             <select value={form.status} onChange={(event) => update("status", event.target.value as ContentStatus)} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs outline-none focus:border-[#71835E]">
               <option value="draft">Draft</option>
               <option value="published">Published</option>
@@ -216,7 +216,7 @@ export default function ContentWorkspace({ initialEntries }: Props) {
           <div className="grid gap-3 border-b border-[#334b39]/10 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <div>
               <h2 className="font-seasons text-2xl text-[#4C5534]">Website content</h2>
-              <p className="mt-1 font-montserrat text-[9px] text-[#80755F]">Choose a section, then edit the content shown on the website.</p>
+              <p className="mt-1 font-montserrat text-[9px] text-[#80755F]">Reference the public website here. Edits are saved in this browser and do not publish to the website.</p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[#80755F]/20 bg-[#F8F4EB] px-3 sm:w-[280px]">

@@ -12,6 +12,57 @@ Use the [Aesthera Mère Canva picture collection](https://canva.link/6lewhp5xz0o
 
 ## Development
 
+### Booking request backend
+
+The public booking form posts to `/api/booking-requests`. Apply
+`supabase/migrations/20261207000000_booking_requests.sql` to the Supabase project,
+then set these environment variables in `.env.local` and in deployment settings:
+
+```text
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+SUPABASE_SECRET_KEY=YOUR_SERVER_ONLY_SECRET_KEY
+ADMIN_EMAILS=admin@example.com
+```
+
+The secret key must remain server only. The table has row level security enabled
+and grants no direct access to browser clients. Submitted bookings remain `pending`;
+clinic staff must confirm the schedule. `/api/admin/booking-requests` is prepared
+for the later admin connection. It supports listing requests and changing their
+status only after a valid Supabase Auth bearer token is verified and its confirmed
+email matches `ADMIN_EMAILS`. With no approved email configured, the API denies all
+access. The Appointments, Overview, Calendar, and Patients screens still use
+browser-saved sample records until admin access is implemented. Staff can review
+real requests in the Supabase dashboard in the meantime. If the database or key is
+unavailable, the public booking form shows an error and does not claim the request
+was sent.
+
+### Doctor profile drafts
+
+The Doctors admin page starts from the published Supabase doctor profiles. Edits, additions,
+availability changes, and removals are drafts saved in the current browser. Use
+**Preview drafts** to see the public Doctors page layout with those drafts; the
+public site is not changed. When editing an existing profile, **Copy website details**
+replaces the form's content fields with the current public version without changing
+saved schedule or leave information. Save afterward to keep that copy as a draft.
+
+### Doctor profile table
+
+The Doctors table was created in the Aesthera Mère Supabase project and seeded with
+the three public doctor profiles on December 7, 2026. For a new environment, apply
+`supabase/migrations/20261207020000_doctor_profiles.sql` in the Supabase SQL Editor,
+then seed the current public profiles with:
+
+```bash
+node --env-file=.env.local scripts/seed-doctor-profiles.mjs
+```
+
+The seed inserts only missing doctor IDs; it does not replace existing rows. Row level
+security is enabled and browser roles have no table access. The public Doctors page
+reads published profiles from Supabase on the server. The admin editor starts with
+those profiles but still saves changes only as browser drafts until admin access and
+publishing are added. The homepage doctor cards retain their existing summaries.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

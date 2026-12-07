@@ -38,7 +38,7 @@ const navigationSections = [
     label: "Workspace",
     items: [
       { label: "Overview", href: "/admin", icon: dashboardIcon },
-      { label: "Appointments", href: "/admin/appointments", icon: calendarIcon, count: "5" },
+      { label: "Appointments", href: "/admin/appointments", icon: calendarIcon },
       { label: "Calendar", href: "/admin/calendar", icon: calendarIcon },
       { label: "Patients", href: "/admin/patients", icon: peopleIcon },
     ],
@@ -106,7 +106,6 @@ function SidebarContent({ onNavigate, onLogout }: { onNavigate?: () => void; onL
                   >
                     <span className={`h-[17px] w-[17px] shrink-0 ${active ? "text-[#58705a]" : "text-[#cdbd9f]"}`}>{item.icon}</span>
                     <span>{item.label}</span>
-                    {item.count && <span className={`ml-auto rounded-full px-2 py-0.5 text-[9px] font-bold ${active ? "bg-[#e7eee4] text-[#3c5540]" : "bg-white/10 text-white/70"}`}>{item.count}</span>}
                   </Link>
                 );
               })}
@@ -195,6 +194,9 @@ function AdminSessionGate({ children }: { children: ReactNode }) {
 
 function AdminWorkspaceShell({ children, onLogout }: { children: ReactNode; onLogout: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const websiteWorkspace = ["doctors", "treatments", "promotions", "results", "testimonials", "content"].some((section) => pathname === `/admin/${section}`);
+  const bookingWorkspace = ["/admin", "/admin/appointments", "/admin/calendar", "/admin/patients"].includes(pathname);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -237,6 +239,7 @@ function AdminWorkspaceShell({ children, onLogout }: { children: ReactNode; onLo
           </div>
         </header>
 
+        {(websiteWorkspace || bookingWorkspace) && <p className="mx-5 mt-4 rounded-xl border border-[#80755F]/20 bg-[#F7F2E8] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#4C5534] sm:mx-8 lg:mx-10">{websiteWorkspace ? "Website content here is a browser-saved admin reference. Changes do not update the public website." : "This clinic workspace uses browser-saved sample records. Website booking requests are stored separately and do not appear here yet."}</p>}
         {children}
       </div>
     </div>

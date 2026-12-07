@@ -3,7 +3,8 @@ import { treatmentCategories, type TreatmentCategory } from "@/data/treatments";
 import { treatmentResults, type TreatmentResult } from "@/data/results";
 import { featuredTestimonials, supportingTestimonials } from "@/data/testimonials";
 import { FAQ_ITEMS, type FAQItem } from "@/app/faq/faqData";
-import { doctorPageSeeds, homeDoctorSeeds } from "@/data/doctor-page";
+import { homeDoctorSeeds } from "@/data/doctor-page";
+import { getDoctorProfiles } from "@/lib/doctors";
 import { getPromos, PROMOTIONS } from "@/lib/promos";
 
 /** Public page data boundary. Current values are the existing frontend seeds. */
@@ -69,7 +70,19 @@ export async function getPublicFAQs(): Promise<FAQItem[]> {
 }
 
 export async function getPublicDoctorPageProfiles() {
-  return doctorPageSeeds;
+  const profiles = await getDoctorProfiles();
+  return profiles.map((doctor) => ({
+    id: doctor.id,
+    name: doctor.name,
+    shortName: doctor.shortName,
+    title: doctor.title,
+    tagline: doctor.tagline,
+    image: doctor.image,
+    bio: doctor.biography,
+    expertise: doctor.expertise,
+    credentials: doctor.credentials,
+    affiliations: doctor.affiliations,
+  }));
 }
 
 export async function getHomeDoctors() {
