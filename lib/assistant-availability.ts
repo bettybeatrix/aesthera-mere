@@ -58,6 +58,9 @@ export const doctorReferenceFromQuestion = (question: string) => {
 
 export const requestedWeekdays = (question: string) => weekdays.filter((day) => weekdayAliases[day].test(normalize(question)));
 
+export const isDoctorScheduleFollowUp = (question: string) => requestedWeekdays(question).length > 0
+  && !/\b(?:clinic|hours?|open|closed|close|bukas|sarado|operating)\b/.test(normalize(question));
+
 export const doctorFromQuestion = (question: string, doctors: DoctorProfile[]) => {
   const normalizedQuestion = normalize(question);
   return doctors.find((doctor) => {
@@ -149,6 +152,22 @@ export function unknownDoctorAvailabilityMessage(
     ? "Gamitin ang **Book Now** para direktang itanong sa clinic. Hindi nito ginagarantiya ang doctor o appointment schedule."
     : "Use **Book Now** to ask the clinic directly. This does not guarantee the doctor or appointment schedule.";
   return `${intro}${dayLines.length ? `\n\n${dayLines.join("\n")}` : ""}\n\n${closing}`;
+}
+
+export function unavailableDoctorScheduleFollowUp(language: AssistantAvailabilityLanguage, days: Weekday[], clinicHours: string) {
+  const lines = days.map((day) => {
+    const label = language === "fil" ? filipinoWeekday[day] : day;
+    const clinic = clinicStatusForDay(day, clinicHours);
+    if (clinic.closed) return language === "fil" ? `- **${label}:** Sarado ang clinic.` : `- **${label}:** The clinic is closed.`;
+    const hours = clinic.hours ? ` (**${clinic.hours}**)` : "";
+    return language === "fil"
+      ? `- **${label}:** Bukas ang clinic${hours}, pero hindi ko ma-check ang doctor schedule ngayon.`
+      : `- **${label}:** The clinic is open${hours}, but I can't check the doctor's schedule right now.`;
+  });
+  const closing = language === "fil"
+    ? "Puwede kang mag-request sa **Book Now**. Iko-confirm pa rin ng clinic ang doctor, date, at time."
+    : "You can request a time with **Book Now**. The clinic will still confirm the doctor, date, and time.";
+  return `${lines.join("\n")}\n\n${closing}`;
 }
 
 export function unknownDoctorMessage(

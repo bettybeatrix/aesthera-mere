@@ -51,12 +51,21 @@ export const asksClinicLocation = (value: string) => {
 
 export const asksPromotionOverview = (value: string) => {
   const q = normalizeAssistantText(value);
-  return /\b(promos?|promotions?|discounts?|deals?|offers?|sales?)\b|\b(?:may|meron|ano|anong|what)\b.{0,30}\b(?:sale|promo|discount|deal|offer)\b|\b(?:sale|promo|discount|deal|offer)\b.{0,20}\b(?:niyo|nyo|ninyo|available|ngayon)\b/.test(q);
+  if (/\b(?:do you|does aesthera|can you)\s+offer\b/.test(q) && !/\b(?:promos?|promotions?|discounts?|sales?|deals?)\b/.test(q)) return false;
+  return /\b(promos?|promotions?|discounts?|deals?|sales?|offers)\b|\b(?:may|meron|ano|anong|what|any)\b.{0,30}\b(?:sale|promo|discount|deal|offers?)\b|\b(?:sale|promo|discount|deal|offers?)\b.{0,20}\b(?:niyo|nyo|ninyo|available|ngayon)\b/.test(q);
 };
 
 export const asksGeneralPriceList = (value: string) => {
   const q = normalizeAssistantText(value);
   return /\bprice\s*lists?\b|\bpricelists?\b|\btreatment\s+(?:prices?|pricing|rates?|menu)\b|\b(?:prices?|pricing|rates?)\s+(?:of|for)?\s*(?:all\s+)?treatments?\b|\b(?:listahan|lista)\s+(?:ng\s+)?(?:mga\s+)?presyo\b|\bpresyo\s+(?:ng\s+)?(?:mga\s+)?treatments?\b|\bmagkano\s+(?:ang\s+)?(?:mga\s+)?treatments?\b/.test(q);
+};
+
+export const asksTreatmentOverview = (value: string) => {
+  const q = normalizeAssistantText(value);
+  if (/\b(right for (?:me|my)|best for (?:me|my)|suitable for|recommend|bagay sa|para sa akin)\b/.test(q)) return false;
+  return /^(?:treatments?|services?)[?!.\s]*$/.test(q)
+    || /\b(?:what|which|ano|anong|list|show|available)\b.{0,35}\b(?:treatments?|services?)\b/.test(q)
+    || /\b(?:treatments?|services?)\b.{0,30}\b(?:do you have|do you offer|meron|niyo|nyo|available)\b/.test(q);
 };
 
 export const asksDoctorOverview = (value: string) => {
@@ -113,4 +122,10 @@ export const isAmbiguousQuestion = (q: string) => {
   return meaningful.length <= 3 && /^(?:how much|price|magkano|magkano treatment|treatment price|what about it|how about it|ito|iyan|yan|that one|tell me more|more info|details|available)\??$/.test(normalized);
 };
 
-export const isContextFollowUp = (q: string) => /\b(it|that|this|that one|this one|ito|iyan|yan|niyan|nito|more|details|price|magkano|available|book)\b/.test(normalizeAssistantText(q));
+export const isContextFollowUp = (q: string) => /\b(it|that|this|that one|this one|ito|iyan|yan|niyan|nito|more|what else|show more|details|prices?|magkano|presyo|how much|cost|available|book|options?|choices?|alternatives?|yes|yeah|yep|sure|okay|ok|oo|opo|sige)\b/.test(normalizeAssistantText(q));
+
+export const isShortFollowUp = (question: string) => /^(?:both|all|pareho|lahat|next|next page|previous|prev|back|show more|what else|it|this|that|that one|this one|the other one|other one|yung isa|ung isa|ito|iyan|yan|yes|yeah|sure|oo|opo|sige|how much(?: is (?:it|that|this))?|magkano(?: (?:ito|iyan|yan|niyan))?|prices?|cost|details?|more|tell me more|compare (?:them|both)|what about (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|lunes|martes|miyerkules|huwebes|biyernes|sabado|linggo))[?!.\s]*$/.test(normalizeAssistantText(question));
+
+export function conversationLanguage(question: string, previous?: AssistantLanguage): AssistantLanguage {
+  return previous && isShortFollowUp(question) ? previous : languageFor(question);
+}

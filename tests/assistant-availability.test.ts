@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error Node's TypeScript runner requires the explicit extension.
-import { asksAvailabilityQuestion, asksDoctorAvailability, doctorAvailabilityContext, doctorAvailabilityMessage, doctorFromQuestion, doctorReferenceFromQuestion, requestedWeekdays, unknownDoctorAvailabilityMessage, unknownDoctorMessage } from "../lib/assistant-availability.ts";
+import { asksAvailabilityQuestion, asksDoctorAvailability, doctorAvailabilityContext, doctorAvailabilityMessage, doctorFromQuestion, doctorReferenceFromQuestion, isDoctorScheduleFollowUp, requestedWeekdays, unavailableDoctorScheduleFollowUp, unknownDoctorAvailabilityMessage, unknownDoctorMessage } from "../lib/assistant-availability.ts";
 import type { DoctorProfile } from "../types/doctor.ts";
 
 const doctor = (id: string, name: string, shortName: string): DoctorProfile => ({
@@ -39,6 +39,8 @@ test("Taglish and aliases work for all doctors", () => {
 test("follow-up context retains the selected doctor", () => {
   assert.equal(doctorAvailabilityContext("doctor-availability-dr-ian", doctors)?.id, "dr-ian");
   assert.deepEqual(requestedWeekdays("How about Friday?"), ["Friday"]);
+  assert.equal(isDoctorScheduleFollowUp("How about Friday?"), true);
+  assert.equal(isDoctorScheduleFollowUp("Is the clinic open on Friday?"), false);
 });
 
 test("an explicit unknown doctor never inherits the previous doctor's context", () => {
@@ -102,4 +104,14 @@ test("unknown doctor booking requests retain the booking handoff without validat
   assert.match(answer, /not in the current verified/i);
   assert.match(answer, /Book Now/);
   assert.match(answer, /does not confirm the doctor or appointment/i);
+});
+
+test("doctor data outage follow-ups use clinic hours without inventing a doctor schedule", () => {
+  const friday = unavailableDoctorScheduleFollowUp("en", requestedWeekdays("What about Friday?"), clinicHours);
+  assert.match(friday, /Friday:[*]* The clinic is open/);
+  assert.match(friday, /can't check the doctor's schedule right now/);
+  assert.match(friday, /Book Now/);
+  const wednesday = unavailableDoctorScheduleFollowUp("en", requestedWeekdays("How about Wednesday?"), clinicHours);
+  assert.match(wednesday, /Wednesday:[*]* The clinic is closed/);
+  assert.doesNotMatch(wednesday, /Dr\. Ian|Dr\. Raine/);
 });

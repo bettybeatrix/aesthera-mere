@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 // Node's built-in TypeScript runner requires the explicit extension; the app
 // compiler resolves the same module through Next.js without this test import.
 // @ts-expect-error allowImportingTsExtensions is intentionally test-runner-only.
-import { asksAssistantIdentity, asksClinicLocation, asksDoctorOverview, asksDoctorProfile, asksGeneralPriceList, asksPromotionOverview, classifyPriorityIntent, isBookingIntent, languageFor, type PriorityIntent } from "../lib/assistant-policy.ts";
+import { asksAssistantIdentity, asksClinicLocation, asksDoctorOverview, asksDoctorProfile, asksGeneralPriceList, asksPromotionOverview, asksTreatmentOverview, classifyPriorityIntent, isBookingIntent, isContextFollowUp, languageFor, type PriorityIntent } from "../lib/assistant-policy.ts";
 
 type Scenario = {
   input: string;
@@ -238,11 +238,26 @@ test("generic promotion questions recognize sale wording", () => {
   }
 });
 
+test("offering a treatment is distinct from asking about promotions", () => {
+  for (const question of ["Do you offer diode hair removal?", "Can you offer Botox?"]) {
+    assert.equal(asksPromotionOverview(question), false, question);
+  }
+  assert.equal(asksPromotionOverview("Do you have any offers for diode hair removal?"), true);
+});
+
 test("generic treatment price-list wording stays in scope", () => {
   for (const question of ["pricelist", "treatment pricelist", "treatment price list", "prices of all treatments", "listahan ng presyo", "magkano mga treatments"]) {
     assert.equal(asksGeneralPriceList(question), true, question);
   }
   assert.equal(asksGeneralPriceList("facial price"), false);
+});
+
+test("broad treatment questions stay distinct from personal recommendations", () => {
+  for (const question of ["treatments", "What treatments do you offer?", "Ano mga services niyo?"]) {
+    assert.equal(asksTreatmentOverview(question), true, question);
+  }
+  assert.equal(asksTreatmentOverview("Which treatment is right for me?"), false);
+  for (const answer of ["yes", "oo", "show options", "prices"]) assert.equal(isContextFollowUp(answer), true, answer);
 });
 
 test("doctor list and individual profile questions are distinct", () => {

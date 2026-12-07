@@ -21,6 +21,9 @@ export const normalizeSearchText = (value: string) => value
   .replace(/\s+/g, " ")
   .trim();
 
+export const containsTreatmentPhrase = (query: string, phrase: string) =>
+  Boolean(phrase) && ` ${normalizeSearchText(query)} `.includes(` ${normalizeSearchText(phrase)} `);
+
 export function buildTreatmentAliases(treatment: Pick<TreatmentKnowledge, "slug" | "name">): string[] {
   const name = normalizeSearchText(treatment.name);
   const slug = normalizeSearchText(treatment.slug);
@@ -52,13 +55,18 @@ export function treatmentMatchScore(query: string, searchable: string, aliases: 
   const normalizedSearchable = normalizeSearchText(searchable);
   if (!normalizedQuery) return 0;
   let score = 0;
+  const queryWords = normalizedQuery.split(" ");
+  const genericAliases = new Set(["laser", "skin", "body", "drip", "facial", "hair", "removal", "treatment", "therapy", "protocol"]);
   for (const alias of aliases) {
-    if (alias && normalizedQuery.includes(alias)) score += Math.max(5, alias.split(" ").length * 3);
+    const normalizedAlias = normalizeSearchText(alias);
+    if (containsTreatmentPhrase(normalizedQuery, normalizedAlias)) score += Math.max(5, normalizedAlias.split(" ").length * 3);
+    else if (normalizedAlias.length >= 4 && !normalizedAlias.includes(" ") && !genericAliases.has(normalizedAlias)
+      && queryWords.some((word) => word.length >= 4 && editDistanceAtMostOne(word, normalizedAlias))) score += 2.5;
   }
   const ignored = new Set(["the", "and", "are", "what", "which", "how", "can", "you", "for", "does", "have", "about", "please", "price", "prices", "pricing", "magkano", "treatment", "service", "details", "benefits", "package", "sessions", "recovery", "downtime"]);
-  const queryWords = normalizedQuery.split(" ").filter((word) => word.length >= 3 && !ignored.has(word));
+  const meaningfulWords = queryWords.filter((word) => word.length >= 3 && !ignored.has(word));
   const searchableWords = new Set(normalizedSearchable.split(" ").filter((word) => word.length >= 3));
-  for (const word of queryWords) {
+  for (const word of meaningfulWords) {
     if (searchableWords.has(word)) score += 1;
     else if (word.length >= 5 && [...searchableWords].some((candidate) => candidate.length >= 5 && editDistanceAtMostOne(word, candidate))) score += 0.6;
   }
@@ -72,12 +80,40 @@ export function buildTreatmentAnswer(treatment: TreatmentKnowledge): string {
     buildTreatmentPriceBlock(treatment),
   ];
   if (treatment.priceNote) lines.push(`**Price details:** ${treatment.priceNote}`);
-  if (treatment.sessions) lines.push(`**Sessions:** ${treatment.sessions}`);
-  if (treatment.duration) lines.push(`**Duration:** ${treatment.duration}`);
-  if (treatment.downtime) lines.push(`**Preparation/recovery note:** ${treatment.downtime}`);
+  if (treatment.sessions && treatment.sessions !== "Personalized after assessment") lines.push(`**Sessions:** ${treatment.sessions}`);
+  if (treatment.duration && treatment.duration !== "Confirmed during consultation") lines.push(`**Duration:** ${treatment.duration}`);
+  if (treatment.downtime && treatment.downtime !== "Discussed before treatment") lines.push(`**Possible recovery effects:** ${treatment.downtime}`);
   if (treatment.benefits?.length) lines.push(`**Designed for:** ${treatment.benefits.join("; ")}`);
   lines.push("The clinic confirms the final treatment area, inclusions, price, and suitability before treatment.");
   return lines.join("\n");
+}
+
+export type TreatmentQuestionIntent = "availability" | "price" | "details";
+
+export type UnconfirmedTreatmentDetail = "duration" | "sessions" | "preparation" | "aftercare" | "precautions" | "product" | "inclusions";
+
+export function unconfirmedTreatmentDetail(question: string, treatment: TreatmentKnowledge): UnconfirmedTreatmentDetail | null {
+  const q = normalizeSearchText(question);
+  if (/\b(how long|duration|gaano katagal|ilang minuto|ilang oras)\b/.test(q) && !/\b(results?|effect|last|package|promo|offer|valid)\b/.test(q)) {
+    return treatment.duration && treatment.duration !== "Confirmed during consultation" ? null : "duration";
+  }
+  if (/\b(how many sessions|how often|session intervals?|ilang sessions?|gaano kadalas)\b/.test(q) && !/\b(package|bundle)\b/.test(q)) {
+    return treatment.sessions && treatment.sessions !== "Personalized after assessment" ? null : "sessions";
+  }
+  if (/\b(prepar\w*|before (?:the )?(?:treatment|procedure)|bago (?:ang )?(?:treatment|procedure))\b/.test(q)) return "preparation";
+  if (/\b(aftercare|post treatment|after (?:the )?(?:treatment|procedure)|pagkatapos (?:ng )?(?:treatment|procedure))\b/.test(q)) return "aftercare";
+  if (/\b(contraindications?|precautions?|who should avoid|who cannot)\b/.test(q)) return "precautions";
+  if (/\b(ingredients?|exact (?:product|formula|device)|which (?:product|formula|device)|anong (?:product|formula|device))\b/.test(q)) return "product";
+  if (/\b(inclusions?|included|includes|kasama)\b/.test(q)) return "inclusions";
+  return null;
+}
+
+export function treatmentQuestionIntent(question: string): TreatmentQuestionIntent {
+  const q = normalizeSearchText(question);
+  if (/\b(price|prices|pricing|cost|costs|rate|rates|fee|fees|magkano|presyo|hm|how much|package|packages|promo|discount)\b/.test(q)) return "price";
+  if (/\b(what is|what are|what does|how does|how it works|explain|tell me (?:more|about)|more details|paano gumagana|ano ang)\b|^(?:details?|more|tell me more)$/.test(q)) return "details";
+  if (/\b(do you (?:have|offer)|do they (?:have|offer)|is (?:there|it) (?:available|offered)|available ba|meron ba|may (?:kayo|ba)|may\b.{0,60}\bba\b|nag ooffer|nag offer)\b/.test(q) || q.split(" ").length <= 4) return "availability";
+  return "details";
 }
 
 const priceParts = (value: string) => value.split(";").map((part) => part.trim()).filter(Boolean);
@@ -89,7 +125,7 @@ export function buildTreatmentPriceBlock(treatment: Pick<TreatmentKnowledge, "pr
   ];
 
   if (treatment.packagePrice) {
-    const packageWithDivider = treatment.packagePrice.match(/^(.+?)\s*[—–]\s*(.+)$/);
+    const packageWithDivider = treatment.packagePrice.match(/^(.+?)\s+[—–]\s+(.+)$/);
     const compactPackage = treatment.packagePrice.match(/^(\d+\+\d+)(?:\s+package)?:\s*(.+)$/i);
     const packageTitle = packageWithDivider?.[1]?.trim() || compactPackage?.[1]?.trim() || "";
     const packageDetails = packageWithDivider?.[2] || compactPackage?.[2] || treatment.packagePrice;
