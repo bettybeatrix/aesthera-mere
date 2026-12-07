@@ -10,7 +10,7 @@ const db = createClient(url, key, { auth: { persistSession: false, autoRefreshTo
 const groupId = "ultraformer-01";
 const photoIndex = 1;
 const { data: original, error: readError } = await db.from("treatment_results")
-  .select("title,photos,source_pages,label_evidence,permission_references")
+  .select("title,photos,source_pages,label_evidence")
   .eq("id", groupId).single();
 if (readError || !original) throw new Error(`Unable to load verification result: ${readError?.message}`);
 const image = await readFile(new URL("../public/images/results/photos/ultraformer-01-before.webp", import.meta.url));
@@ -28,10 +28,6 @@ try {
         view: original.photos[photoIndex].view,
         before: `data:image/webp;base64,${image.toString("base64")}`,
         after: original.photos[photoIndex].after,
-        sourcePages: original.source_pages,
-        labelEvidence: original.label_evidence,
-        layout: original.photos[photoIndex].layout ?? "side-by-side",
-        permissionReference: "Temporary verification of an existing published website photo",
       },
     }),
   });
@@ -39,7 +35,7 @@ try {
   if (!response.ok) throw new Error(`Local editor returned ${response.status}: ${body.error}`);
   const saved = body.result;
   if (saved.photos.length !== original.photos.length || saved.photos[0].before !== original.photos[0].before ||
-      saved.permissionReferences[0] !== "" || !saved.permissionReferences[photoIndex]) {
+      saved.sourcePages.join() !== original.source_pages.join() || saved.labelEvidence !== original.label_evidence) {
     throw new Error("Editing one comparison changed another comparison.");
   }
   const imagePath = saved.photos[photoIndex].before;
@@ -76,3 +72,22 @@ try {
   }
   console.log("Verification data restored and image removed.");
 }
+
+const { data: stacked, error: stackedError } = await db.from("treatment_results")
+  .select("title,photos").eq("id", "botox-forehead").single();
+if (stackedError || !stacked) throw new Error(`Unable to check stacked result: ${stackedError?.message}`);
+const stackedResponse = await fetch(`${origin}/api/admin/results`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Origin: origin },
+  body: JSON.stringify({
+    groupId: "botox-forehead",
+    photoIndex: 0,
+    entry: { title: stacked.title, view: stacked.photos[0].view,
+      before: stacked.photos[0].before, after: stacked.photos[0].after },
+  }),
+});
+const stackedBody = await stackedResponse.json();
+if (!stackedResponse.ok || stackedBody.result?.photos?.[0]?.layout !== "stacked") {
+  throw new Error("Editing a stacked result did not preserve its display layout.");
+}
+console.log("Verified existing stacked comparison layout is preserved.");

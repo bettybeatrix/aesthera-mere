@@ -1,6 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import type { AdminTreatmentResult } from "@/types/admin-result";
-import type { ResultPhoto } from "@/data/results";
+import type { ResultPhoto, TreatmentResult } from "@/data/results";
 
 const bucket = "result-images";
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
@@ -25,10 +24,6 @@ type ResultEntry = {
   view: string;
   before: string;
   after: string;
-  sourcePages: number[];
-  labelEvidence: string;
-  layout: "side-by-side" | "stacked";
-  permissionReference: string;
 };
 
 function validEntry(value: unknown): value is ResultEntry {
@@ -37,12 +32,7 @@ function validEntry(value: unknown): value is ResultEntry {
   return typeof item.title === "string" && item.title.trim().length > 0 && item.title.length <= 180 &&
     typeof item.view === "string" && item.view.trim().length > 0 && item.view.length <= 120 &&
     typeof item.before === "string" && item.before.length > 0 &&
-    typeof item.after === "string" && item.after.length > 0 &&
-    Array.isArray(item.sourcePages) && item.sourcePages.length <= 100 &&
-    item.sourcePages.every((page) => Number.isInteger(page) && page > 0) &&
-    typeof item.labelEvidence === "string" && item.labelEvidence.length <= 2000 &&
-    (item.layout === "side-by-side" || item.layout === "stacked") &&
-    typeof item.permissionReference === "string" && item.permissionReference.length <= 500;
+    typeof item.after === "string" && item.after.length > 0;
 }
 
 function decodeImage(dataUrl: string) {
@@ -57,14 +47,13 @@ function decodeImage(dataUrl: string) {
   return valid ? { bytes, mime, extension: mime === "image/jpeg" ? "jpg" : mime === "image/png" ? "png" : "webp" } : null;
 }
 
-function asAdminResult(row: Record<string, unknown>): AdminTreatmentResult {
+function asResult(row: Record<string, unknown>): TreatmentResult {
   return {
     id: row.id as string,
     title: row.title as string,
     photos: row.photos as ResultPhoto[],
     sourcePages: row.source_pages as number[],
     labelEvidence: row.label_evidence as string,
-    permissionReferences: row.permission_references as string[],
   };
 }
 
@@ -89,16 +78,11 @@ export async function POST(request: Request) {
     let previous: Record<string, unknown> | null = null;
     if (editing) {
       const { data, error } = await db.from("treatment_results")
-        .select("id,title,photos,source_pages,label_evidence,permission_references")
+        .select("id,title,photos,source_pages,label_evidence")
         .eq("id", id).eq("is_published", true).maybeSingle();
       if (error) return fail("Unable to load the result.", 503);
       if (!data || !Array.isArray(data.photos) || (photoIndex as number) >= data.photos.length) return fail("Result no longer exists.", 404);
       previous = data;
-    }
-
-    const hasNewPhoto = entry.before.startsWith("data:") || entry.after.startsWith("data:");
-    if ((!editing || hasNewPhoto) && !entry.permissionReference.trim()) {
-      return fail("Add the patient photo permission reference before saving photos.", 400);
     }
 
     const imageBase = "/api/results/images/";
@@ -116,38 +100,29 @@ export async function POST(request: Request) {
       return `${imageBase}${path}`;
     }
 
+    const previousPhoto = editing ? (previous?.photos as ResultPhoto[])[photoIndex as number] : undefined;
     const photo: ResultPhoto = {
       before: await photoUrl(entry.before, "before"),
       after: await photoUrl(entry.after, "after"),
       view: entry.view.trim(),
-      ...(entry.layout === "stacked" ? { layout: "stacked" as const } : {}),
+      ...(previousPhoto?.layout === "stacked" ? { layout: "stacked" as const } : {}),
     };
     const photos = editing ? [...(previous?.photos as ResultPhoto[])] : [];
-    const previousReferences = Array.isArray(previous?.permission_references)
-      ? previous.permission_references as unknown[] : [];
-    const references = editing
-      ? photos.map((_, index) => typeof previousReferences[index] === "string" ? previousReferences[index] as string : "")
-      : [];
     if (editing) {
       photos[photoIndex as number] = photo;
-      references[photoIndex as number] = entry.permissionReference.trim();
     } else {
       photos.push(photo);
-      references.push(entry.permissionReference.trim());
     }
     const values = {
       title: entry.title.trim(),
       photos,
-      source_pages: entry.sourcePages,
-      label_evidence: entry.labelEvidence.trim(),
-      permission_references: references,
       updated_at: new Date().toISOString(),
     };
     let saved: Record<string, unknown> | null = null;
     if (editing) {
       const { data, error } = await db.from("treatment_results").update(values)
         .eq("id", id).eq("is_published", true)
-        .select("id,title,photos,source_pages,label_evidence,permission_references").single();
+        .select("id,title,photos,source_pages,label_evidence").single();
       if (error) throw new Error("Unable to save the result.");
       saved = data;
     } else {
@@ -156,11 +131,11 @@ export async function POST(request: Request) {
       if (orderError) throw new Error("Unable to save the result.");
       const { data, error } = await db.from("treatment_results")
         .insert({ id, ...values, sort_order: (last?.sort_order ?? 0) + 1 })
-        .select("id,title,photos,source_pages,label_evidence,permission_references").single();
+        .select("id,title,photos,source_pages,label_evidence").single();
       if (error) throw new Error("Unable to save the result.");
       saved = data;
     }
-    return Response.json({ result: asAdminResult(saved as Record<string, unknown>) }, { headers });
+    return Response.json({ result: asResult(saved as Record<string, unknown>) }, { headers });
   } catch (error) {
     if (uploaded.length) await db.storage.from(bucket).remove(uploaded);
     return fail(error instanceof Error ? error.message : "Unable to save the result.", 503);
@@ -178,25 +153,23 @@ export async function DELETE(request: Request) {
       return fail("Invalid result selection.", 400);
     }
     const { data: row, error: readError } = await db.from("treatment_results")
-      .select("id,title,photos,source_pages,label_evidence,permission_references")
+      .select("id,title,photos,source_pages,label_evidence")
       .eq("id", groupId).eq("is_published", true).maybeSingle();
     if (readError) return fail("Unable to load the result.", 503);
     if (!row || !Array.isArray(row.photos) || (photoIndex as number) >= row.photos.length) return fail("Result no longer exists.", 404);
     const photos = [...row.photos];
-    const references = Array.isArray(row.permission_references) ? [...row.permission_references] : [];
     photos.splice(photoIndex as number, 1);
-    references.splice(photoIndex as number, 1);
     if (!photos.length) {
       const { error } = await db.from("treatment_results").update({ is_published: false, updated_at: new Date().toISOString() }).eq("id", groupId);
       if (error) return fail("Unable to remove the result.", 503);
       return Response.json({ result: null, removedGroupId: groupId }, { headers });
     }
     const { data, error } = await db.from("treatment_results")
-      .update({ photos, permission_references: references, updated_at: new Date().toISOString() })
+      .update({ photos, updated_at: new Date().toISOString() })
       .eq("id", groupId)
-      .select("id,title,photos,source_pages,label_evidence,permission_references").single();
+      .select("id,title,photos,source_pages,label_evidence").single();
     if (error) return fail("Unable to remove the comparison.", 503);
-    return Response.json({ result: asAdminResult(data as Record<string, unknown>), removedGroupId: groupId }, { headers });
+    return Response.json({ result: asResult(data as Record<string, unknown>), removedGroupId: groupId }, { headers });
   } catch {
     return fail("Unable to remove the result.", 503);
   }

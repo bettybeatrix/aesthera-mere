@@ -24,10 +24,6 @@ try {
     view: "Temporary verification comparison",
     before: "/images/results/photos/ultraformer-01-before.webp",
     after: "/images/results/photos/ultraformer-01-after.webp",
-    sourcePages: [48, 49],
-    labelEvidence: "Existing website comparison used for a temporary editor check.",
-    layout: "side-by-side",
-    permissionReference: "Temporary verification using already published website photos",
   } });
   id = created.result.id;
   if (created.result.photos.length !== 1) throw new Error("New result comparison is missing.");

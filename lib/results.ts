@@ -2,9 +2,7 @@ import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
 import { io } from "next/cache";
-import { headers } from "next/headers";
 import type { ResultPhoto, TreatmentResult } from "@/data/results";
-import type { AdminTreatmentResult } from "@/types/admin-result";
 
 type ResultRow = {
   id: string;
@@ -48,40 +46,6 @@ export async function getTreatmentResults(): Promise<TreatmentResult[]> {
       photos: row.photos,
       sourcePages: row.source_pages,
       labelEvidence: row.label_evidence,
-    };
-  });
-}
-
-export async function getAdminTreatmentResults(): Promise<AdminTreatmentResult[]> {
-  await io();
-  const host = (await headers()).get("host") ?? "";
-  const showPrivateReferences = process.env.NODE_ENV === "development" &&
-    /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(host);
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) throw new Error("Supabase results configuration is missing.");
-
-  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data, error } = await db.from("treatment_results")
-    .select("id,title,photos,source_pages,label_evidence,permission_references")
-    .eq("is_published", true)
-    .order("sort_order", { ascending: true })
-    .order("id", { ascending: true });
-  if (error) throw new Error(`Unable to load admin results: ${error.code || error.message}`);
-
-  return data.map((row) => {
-    if (!Array.isArray(row.photos) || !row.photos.every(isResultPhoto)) {
-      throw new Error(`Invalid result photos for ${row.id}.`);
-    }
-    return {
-      id: row.id,
-      title: row.title,
-      photos: row.photos,
-      sourcePages: row.source_pages,
-      labelEvidence: row.label_evidence,
-      permissionReferences: showPrivateReferences && Array.isArray(row.permission_references)
-        ? row.permission_references.map((value: unknown) => typeof value === "string" ? value : "")
-        : [],
     };
   });
 }
