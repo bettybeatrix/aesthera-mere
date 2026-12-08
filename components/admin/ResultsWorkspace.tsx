@@ -163,7 +163,7 @@ export default function ResultsWorkspace({ initialResults }: { initialResults: T
             <div>
               <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">Website management</p>
               <h1 className="mt-2 font-seasons text-[clamp(2.2rem,4vw,3.2rem)] leading-none text-[#4C5534]">Results</h1>
-              <p className="mt-3 font-montserrat text-[10px] leading-5 text-[#80755F]">Result edits and photo changes save to Supabase while testing locally.</p>
+              <p className="mt-3 font-montserrat text-[10px] leading-5 text-[#80755F]">Result edits and photo changes save to Supabase and appear in the public Results gallery.</p>
             </div>
             <div className="flex flex-wrap items-end gap-6">
               <div><p className="font-seasons text-3xl leading-none text-[#4C5534]">{items.length}</p><p className="mt-1.5 font-montserrat text-[8px] font-semibold uppercase tracking-[0.15em] text-[#80755F]">Comparisons</p></div>

@@ -1,17 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 import type { PromoCard } from "@/types/promo";
+import { isAdminEditorRequest } from "@/lib/admin-editor-origin";
 
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
 const fail = (message: string, status: number) => Response.json({ error: message }, { status, headers });
 const categories = new Set(["launch", "facials", "laser", "wellness", "injectables", "contour"]);
 const bucket = "promotion-images";
-
-function isLocalEditorRequest(request: Request) {
-  if (process.env.NODE_ENV !== "development") return false;
-  const url = new URL(request.url);
-  return (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
-    request.headers.get("origin") === url.origin;
-}
 
 function database() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -50,7 +44,7 @@ function decodeImage(dataUrl: string) {
 }
 
 export async function POST(request: Request) {
-  if (!isLocalEditorRequest(request)) return fail("Live promotion editing is available only on the local development site until admin access is added.", 403);
+  if (!isAdminEditorRequest(request)) return fail("Promotion editing is not allowed from this origin.", 403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail("Expected JSON.", 415);
   if (Number(request.headers.get("content-length") || 0) > 8 * 1024 * 1024) return fail("Promotion is too large.", 413);
   try {
@@ -94,7 +88,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!isLocalEditorRequest(request)) return fail("Live promotion editing is available only on the local development site until admin access is added.", 403);
+  if (!isAdminEditorRequest(request)) return fail("Promotion editing is not allowed from this origin.", 403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail("Expected JSON.", 415);
   try {
     const { id }: { id: unknown } = await request.json();

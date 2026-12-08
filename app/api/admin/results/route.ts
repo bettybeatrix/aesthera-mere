@@ -1,16 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import type { ResultPhoto, TreatmentResult } from "@/data/results";
+import { isAdminEditorRequest } from "@/lib/admin-editor-origin";
 
 const bucket = "result-images";
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
 const fail = (message: string, status: number) => Response.json({ error: message }, { status, headers });
-
-function isLocalEditorRequest(request: Request) {
-  if (process.env.NODE_ENV !== "development") return false;
-  const url = new URL(request.url);
-  return (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
-    request.headers.get("origin") === url.origin;
-}
 
 function database() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -58,7 +52,7 @@ function asResult(row: Record<string, unknown>): TreatmentResult {
 }
 
 export async function POST(request: Request) {
-  if (!isLocalEditorRequest(request)) return fail("Live result editing is available only on the local development site until admin access is added.", 403);
+  if (!isAdminEditorRequest(request)) return fail("Result editing is not allowed from this origin.", 403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail("Expected JSON.", 415);
   if (Number(request.headers.get("content-length") || 0) > 15 * 1024 * 1024) return fail("Result is too large.", 413);
   const db = database();
@@ -143,7 +137,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!isLocalEditorRequest(request)) return fail("Live result editing is available only on the local development site until admin access is added.", 403);
+  if (!isAdminEditorRequest(request)) return fail("Result editing is not allowed from this origin.", 403);
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return fail("Expected JSON.", 415);
   const db = database();
   if (!db) return fail("Supabase is not configured.", 503);
