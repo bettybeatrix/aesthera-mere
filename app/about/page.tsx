@@ -4,6 +4,9 @@ import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { ChevronRightIcon } from "@/components/Icons";
+import { getContentEntries, publishedContent } from "@/lib/site-content";
+import { getPublicClinicDetails } from "@/lib/public-content";
+import { Suspense } from "react";
 
 export const metadata: Metadata = {
   title: "About Aesthera Mère | Our Story, Philosophy & Clinic",
@@ -60,6 +63,13 @@ const values = [
 ];
 
 export default function AboutPage() {
+  return <Suspense fallback={<div className="min-h-screen bg-[#FFFCF3]" aria-label="Loading About page" />}><AboutContent /></Suspense>;
+}
+
+async function AboutContent() {
+  const [entries, clinic] = await Promise.all([getContentEntries(), getPublicClinicDetails()]);
+  const body = (id: string) => publishedContent(entries, id).body;
+  const storyParagraphs = body("about-story").split(/\n\s*\n/).filter(Boolean);
   return (
     <>
       <Navbar />
@@ -94,16 +104,7 @@ export default function AboutPage() {
             </div>
             <div className="grid gap-8 md:grid-cols-2 md:gap-10">
               <div className="space-y-5 font-montserrat text-[14px] leading-8 text-[#FFFCF3]/75">
-                <p>
-                  Derived from the French word <em>Mère</em>, meaning mother,
-                  the name reflects values of nurturing, compassion, trust, and
-                  responsibility.
-                </p>
-                <p>
-                  Aesthera Mère delivers premium aesthetic and wellness solutions
-                  through personalized consultations and carefully selected
-                  treatment options.
-                </p>
+                {storyParagraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
               </div>
               <div data-motion="card" data-motion-delay="120" className="rounded-[24px] border border-[#80755F]/15 bg-[#F4F1E8] p-7 text-[#4C5534]">
                 <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">
@@ -163,9 +164,7 @@ export default function AboutPage() {
                   Our mission
                 </p>
                 <p className="mt-3 font-seasons text-[25px] leading-[1.35] md:text-[29px]">
-                  To build purpose-driven businesses that deliver trusted beauty,
-                  wellness, and healthcare solutions through ethical leadership,
-                  operational excellence, and meaningful client experiences.
+                  {body("about-mission")}
                 </p>
               </div>
               <div>
@@ -173,9 +172,7 @@ export default function AboutPage() {
                   Our vision
                 </p>
                 <p className="mt-3 font-seasons text-[25px] leading-[1.35] md:text-[29px]">
-                  To become one of the Philippines&apos; most respected beauty and
-                  wellness groups, set high standards of care, and create lasting
-                  value for people and communities.
+                  {body("about-vision")}
                 </p>
               </div>
             </div>
@@ -241,7 +238,7 @@ export default function AboutPage() {
                   for verification by direct request. We recommend asking our team to
                   provide the relevant license or registration before your procedure.
                 </p>
-                <a href="tel:+639189365679" className="mt-6 inline-flex min-h-11 items-center gap-2 font-montserrat text-[12px] font-semibold underline underline-offset-4">
+                <a href={clinic.phoneHref} className="mt-6 inline-flex min-h-11 items-center gap-2 font-montserrat text-[12px] font-semibold underline underline-offset-4">
                   Request Verification <ChevronRightIcon className="h-4 w-4" />
                 </a>
               </article>

@@ -11,6 +11,7 @@ import Consultation from "@/components/Consultation";
 import Footer from "@/components/Footer";
 import { getHomeDoctors, getHomePromotions, getHomeResults, getPublicTestimonials, getPublicTreatmentCategories } from "@/lib/public-content";
 import { Suspense } from "react";
+import { getContentEntries, publishedContent } from "@/lib/site-content";
 
 async function HomeDoctors() {
   const doctors = await getHomeDoctors();
@@ -30,6 +31,11 @@ async function HomePromos() {
 async function HomeTestimonials() {
   const testimonials = await getPublicTestimonials();
   return <div data-scroll-reveal="up"><Testimonials featuredTestimonials={testimonials.featured} supportingTestimonials={testimonials.supporting} /></div>;
+}
+
+async function HomeAbout() {
+  const entries = await getContentEntries();
+  return <div data-scroll-reveal="up"><About heading={publishedContent(entries, "about-home-heading").body} description={publishedContent(entries, "about-home-body").body} /></div>;
 }
 
 export default async function Home() {
@@ -63,9 +69,9 @@ export default async function Home() {
         </Suspense>
 
         {/* 6. About Aesthera */}
-        <div data-scroll-reveal="up">
-          <About />
-        </div>
+        <Suspense fallback={<div className="min-h-[500px] bg-[#FFFCF3]" aria-label="Loading About section" />}>
+          <HomeAbout />
+        </Suspense>
 
         {/* 7. Our Promotions */}
         <Suspense fallback={<div className="min-h-[480px] bg-[#FFFCF3]" aria-label="Loading promotions" />}>

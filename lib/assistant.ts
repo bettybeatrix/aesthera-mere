@@ -1,5 +1,5 @@
 import type { TreatmentCategory } from "@/data/treatments";
-import { initialContentEntries } from "@/data/content";
+import { getContentEntries } from "@/lib/site-content";
 import { getDoctorProfiles } from "@/lib/doctors";
 import { getPublicClinicDetails, getPublicFAQs, getPublicPromotions, getPublicResults, getPublicTreatmentCategories } from "@/lib/public-content";
 import {
@@ -60,13 +60,14 @@ const archivedPromoIds = new Set([
 const peso = (value?: number) => value === undefined ? "" : `₱${value.toLocaleString("en-PH")}`;
 
 async function websiteEntries(doctors: DoctorProfile[], categories: TreatmentCategory[], question: string) {
-  const [promoResult, faqs, clinic, resultResult] = await Promise.all([
+  const [promoResult, faqs, clinic, resultResult, contentEntries] = await Promise.all([
     getPublicPromotions().then((items) => ({ available: true, items }), () => ({ available: false, items: [] as Awaited<ReturnType<typeof getPublicPromotions>> })),
     getPublicFAQs(),
     getPublicClinicDetails(),
     /\b(results?|before|after|photos?)\b/.test(normalizeAssistantText(question))
       ? getPublicResults().then((items) => ({ available: true, items }), () => ({ available: false, items: [] as Awaited<ReturnType<typeof getPublicResults>> }))
       : Promise.resolve({ available: true, items: [] as Awaited<ReturnType<typeof getPublicResults>> }),
+    getContentEntries(),
   ]);
   const promos = promoResult.items;
   const results = resultResult.items;
@@ -83,8 +84,8 @@ async function websiteEntries(doctors: DoctorProfile[], categories: TreatmentCat
       answer: item.answer,
       href: "/faq",
     })),
-    ...initialContentEntries
-      .filter((item) => item.id === "about-story")
+    ...contentEntries
+      .filter((item) => item.id === "about-story" && item.status === "published")
       .map((item) => ({
         id: item.id,
         question: "About Aesthera Mere clinic story philosophy standard values who are you",

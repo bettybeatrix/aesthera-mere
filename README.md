@@ -77,6 +77,21 @@ existing website reviews. The seed skips records already in the table. Row level
 security is enabled and browser roles have no direct table access. Admin login is
 still deferred, as with the other live content editors.
 
+### Website content
+
+The Content admin page edits the current FAQ, About copy, contact details, and
+clinic hours in `public.site_content`. Published FAQ entries appear on `/faq`;
+About copy appears on the homepage and `/about`; contact details and hours appear
+on `/contact`, in the footer, and in consultation callouts. The website assistant
+also reads the current FAQ, About story, contact details, and hours. Fixed public
+sections stay published; FAQ entries can be added, moved to draft, or removed.
+
+For a new environment, apply `supabase/migrations/20261209010000_site_content.sql`
+and run `node --env-file=.env.local scripts/seed-content.mjs`. The seed inserts only
+missing entries and preserves current website copy. Privacy Policy and Terms remain
+structured public pages outside this editor. The old care and blog placeholders
+have no public page and are no longer listed as publishable content.
+
 ### Treatment results
 
 The Results migration was applied to the Aesthera Mère Supabase project on December

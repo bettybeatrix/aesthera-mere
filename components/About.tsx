@@ -29,7 +29,7 @@ const highlights = [
   "A Refined Clinic Experience",
 ];
 
-export default function About() {
+export default function About({ heading = "Where Beauty Meets Thoughtful Care.", description = "At Aesthera Mère, aesthetic care is centered on individuality. We combine personalized treatments with a thoughtful approach to help you feel confident in your own beauty." }: { heading?: string; description?: string }) {
   const [activeImage, setActiveImage] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(true);
 
@@ -148,14 +148,11 @@ export default function About() {
                   "'The Seasons', Georgia, serif",
               }}
             >
-              Where Beauty Meets Thoughtful Care.
+              {heading}
             </h2>
 
             <p data-motion="text" data-motion-delay="160" className="mt-6 max-w-[510px] font-montserrat text-[13px] leading-[1.9] text-[#80755F] md:text-[14px]">
-              At Aesthera Mère, aesthetic care is centered
-              on individuality. We combine personalized
-              treatments with a thoughtful approach to
-              help you feel confident in your own beauty.
+              {description}
             </p>
 
             <span data-motion="rule" data-motion-delay="210" className="my-7 h-px w-full max-w-[440px] bg-[#80755F]/25" />

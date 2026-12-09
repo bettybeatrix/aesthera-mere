@@ -5,6 +5,7 @@ import ContactHero from "@/components/ContactHero";
 import ContactMap from "@/components/ContactMap";
 import { ChevronRightIcon } from "@/components/Icons";
 import { getPublicClinicDetails } from "@/lib/public-content";
+import { Suspense } from "react";
 
 export const metadata: Metadata = {
   title: "Contact & Visit Us | Aesthera Mère",
@@ -12,7 +13,11 @@ export const metadata: Metadata = {
     "Visit Aesthera Mère in Mandaluyong, check clinic hours, get directions, or book an appointment.",
 };
 
-export default async function ContactPage() {
+export default function ContactPage() {
+  return <Suspense fallback={<div className="min-h-screen bg-[#FFFCF3]" aria-label="Loading Contact page" />}><ContactContent /></Suspense>;
+}
+
+async function ContactContent() {
   const clinic = await getPublicClinicDetails();
   return (
     <>

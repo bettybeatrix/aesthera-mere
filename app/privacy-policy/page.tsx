@@ -1,10 +1,12 @@
 
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import PrivacySectionNav from "@/components/PrivacySectionNav";
 import { CalendarIcon } from "@/components/Icons";
+import { getPublicClinicDetails } from "@/lib/public-content";
 
 export const metadata: Metadata = {
   title: "Privacy Policy | Aesthera Mère",
@@ -32,6 +34,17 @@ const bodyClass =
 
 const linkClass =
   "font-medium text-[#4C5534] underline decoration-[#B7A47D] underline-offset-4 transition-colors hover:text-[#A68B58]";
+
+async function PrivacyContactDetails() {
+  const clinic = await getPublicClinicDetails();
+  return (
+    <p className={bodyClass}>
+      For privacy-related questions or requests, you may contact us at{" "}
+      <a href={clinic.phoneHref} className={linkClass}>{clinic.phoneDisplay}</a>
+      {" "}or visit our clinic at {clinic.addressLines.join(", ")}.
+    </p>
+  );
+}
 
 export default function PrivacyPolicyPage() {
   return (
@@ -123,19 +136,7 @@ export default function PrivacyPolicyPage() {
                   identified on this website.
                 </p>
 
-                <p className={bodyClass}>
-                  For privacy-related questions or requests,
-                  you may contact us at{" "}
-                  <a
-                    href="tel:+639189365679"
-                    className={linkClass}
-                  >
-                    +63 918 936 5679
-                  </a>
-                  {" "}or visit our clinic at Unit 3 No. 4,
-                  Madison Square, Pioneer St.,
-                  Mandaluyong City, Metro Manila.
-                </p>
+                <Suspense fallback={null}><PrivacyContactDetails /></Suspense>
               </section>
 
               <section id="information" className={sectionClass}>

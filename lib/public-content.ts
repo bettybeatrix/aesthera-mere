@@ -3,7 +3,8 @@ import { treatmentCategories, type TreatmentCategory } from "@/data/treatments";
 import type { TreatmentResult } from "@/data/results";
 import { getTreatmentResults } from "@/lib/results";
 import { getTestimonials } from "@/lib/testimonials";
-import { FAQ_ITEMS, type FAQItem } from "@/app/faq/faqData";
+import type { FAQItem } from "@/app/faq/faqData";
+import { getContentEntries, publishedContent } from "@/lib/site-content";
 import type { HomeDoctor } from "@/data/doctor-page";
 import { getDoctorProfiles } from "@/lib/doctors";
 import { getPromos } from "@/lib/promos";
@@ -68,7 +69,8 @@ export async function getPublicTestimonials() {
 }
 
 export async function getPublicFAQs(): Promise<FAQItem[]> {
-  return FAQ_ITEMS;
+  return (await getContentEntries()).filter((item) => item.category === "FAQ" && item.status === "published" && item.faqCategory)
+    .map((item) => ({ id: item.id.replace(/^faq-/, ""), category: item.faqCategory!, question: item.title, answer: item.body }));
 }
 
 export async function getPublicDoctorPageProfiles() {
@@ -99,18 +101,23 @@ export async function getHomeDoctors(): Promise<HomeDoctor[]> {
 }
 
 export async function getPublicClinicDetails() {
+  const entries = await getContentEntries();
+  const body = (id: string) => publishedContent(entries, id).body;
+  const phoneDisplay = body("contact-phone");
+  const addressLines = body("contact-address").split("\n").filter(Boolean);
+  const mapQuery = encodeURIComponent(addressLines.join(" "));
   return {
-    addressLines: ["Unit 3 No. 4, Madison Square,", "Pioneer St., Mandaluyong City,", "Metro Manila"],
-    regularHours: ["Monday–Tuesday & Thursday–Sunday", "10:00 AM–8:00 PM"],
-    closedHours: "Wednesday · Closed",
-    phoneDisplay: "+63 918 936 5679",
-    phoneHref: "tel:+639189365679",
-    mapsUrl: "https://www.google.com/maps/place/Aesthera+Mere+Beauty+Creations/@14.570535,121.0493446,17z/data=!4m8!3m7!1s0x3397c9ff0d4effff:0x8f90fb8a8325a1c2!8m2!3d14.5705298!4d121.0519195!9m1!1b1!16s%2Fg%2F11nb_t70wc",
-    mapEmbedUrl: "https://www.google.com/maps?q=14.5705298,121.0519195&z=16&output=embed",
+    addressLines,
+    regularHours: body("clinic-hours-regular").split("\n").filter(Boolean),
+    closedHours: body("clinic-hours-closed"),
+    phoneDisplay,
+    phoneHref: `tel:${phoneDisplay.replace(/[^+\d]/g, "")}`,
+    mapsUrl: `https://www.google.com/maps/search/?api=1&query=${mapQuery}`,
+    mapEmbedUrl: `https://www.google.com/maps?q=${mapQuery}&z=16&output=embed`,
     socialLinks: [
-      { label: "Facebook", href: "https://www.facebook.com/aestheramereph/" },
-      { label: "Instagram", href: "https://www.instagram.com/aestheramereph/" },
-      { label: "TikTok", href: "https://www.tiktok.com/@aestheramere" },
+      { label: "Facebook", href: body("contact-facebook") },
+      { label: "Instagram", href: body("contact-instagram") },
+      { label: "TikTok", href: body("contact-tiktok") },
     ],
   };
 }

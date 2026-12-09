@@ -1,10 +1,12 @@
 
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import TermsSectionNav from "@/components/TermsSectionNav";
 import { CalendarIcon } from "@/components/Icons";
+import { getPublicClinicDetails } from "@/lib/public-content";
 
 export const metadata: Metadata = {
   title: "Terms of Use | Aesthera Mère",
@@ -37,6 +39,21 @@ const bodyClass =
 
 const linkClass =
   "font-medium text-[#4C5534] underline decoration-[#B7A47D] underline-offset-4 transition-colors hover:text-[#A68B58]";
+
+async function TermsContactDetails() {
+  const clinic = await getPublicClinicDetails();
+  return (
+    <div className="mt-6 rounded-[16px] border border-[#4C5534]/10 bg-[#F6F3ED] p-6">
+      <p className="font-montserrat text-[13px] font-semibold text-[#4C5534]">Aesthera Mère Beauty Creations</p>
+      <p className="mt-3 font-montserrat text-[13px] leading-7 text-[#696D5C]">
+        {clinic.addressLines.map((line, index) => <span key={index}>{index > 0 && <br />}{line}</span>)}
+      </p>
+      <a href={clinic.phoneHref} className={`mt-3 inline-block font-montserrat text-[13px] ${linkClass}`}>
+        {clinic.phoneDisplay}
+      </a>
+    </div>
+  );
+}
 
 export default function TermsPage() {
   return (
@@ -488,26 +505,7 @@ export default function TermsPage() {
                   Aesthera Mère Beauty Creations.
                 </p>
 
-                <div className="mt-6 rounded-[16px] border border-[#4C5534]/10 bg-[#F6F3ED] p-6">
-                  <p className="font-montserrat text-[13px] font-semibold text-[#4C5534]">
-                    Aesthera Mère Beauty Creations
-                  </p>
-
-                  <p className="mt-3 font-montserrat text-[13px] leading-7 text-[#696D5C]">
-                    Unit 3 No. 4, Madison Square,
-                    <br />
-                    Pioneer St., Mandaluyong City,
-                    <br />
-                    Metro Manila, Philippines
-                  </p>
-
-                  <a
-                    href="tel:+639189365679"
-                    className={`mt-3 inline-block font-montserrat text-[13px] ${linkClass}`}
-                  >
-                    +63 918 936 5679
-                  </a>
-                </div>
+                <Suspense fallback={null}><TermsContactDetails /></Suspense>
               </section>
 
             </article>
