@@ -4,12 +4,9 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { PromoCard, PromoCategory, PromoCampaignSettings } from "@/types/promo";
-import { PricingTableBlock } from "@/components/admin/PricingTableBlock";
 import PromoCampaignHero from "@/components/promos/PromoCampaignHero";
-import type { PricingTable } from "@/types/promo";
-import { isRecord, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
-type Props = { initialPromos: PromoCard[]; initialPricingTables: PricingTable[]; initialCampaign: PromoCampaignSettings };
+type Props = { initialPromos: PromoCard[]; initialCampaign: PromoCampaignSettings };
 type PromoForm = Omit<PromoCard, "id">;
 
 const blank: PromoForm = {
@@ -28,37 +25,6 @@ const categories: { value: Exclude<PromoCategory, "all">; label: string }[] = [
   { value: "injectables", label: "Injectables" },
   { value: "contour", label: "Lifting & Contouring" },
 ];
-const PRICING_STORAGE_KEY = "aesthera-admin-pricing-tables-v1";
-const CAMPAIGN_STORAGE_KEY = "aesthera-admin-promo-campaign-v1";
-
-function isPricingTables(value: unknown): value is PricingTable[] {
-  return Array.isArray(value) && value.every((table) =>
-    isRecord(table) &&
-    typeof table.id === "string" &&
-    typeof table.title === "string" &&
-    typeof table.subtitle === "string" &&
-    (table.packageType === "5+1" || table.packageType === "10+2") &&
-    Array.isArray(table.rows) &&
-    table.rows.every((row) =>
-      isRecord(row) &&
-      typeof row.name === "string" &&
-      typeof row.regular === "number" &&
-      typeof row.promo === "number" &&
-      typeof row.package === "number" &&
-      typeof row.effective === "number",
-    ),
-  );
-}
-
-function isPromoCampaign(value: unknown): value is PromoCampaignSettings {
-  return isRecord(value) &&
-    typeof value.eyebrow === "string" &&
-    typeof value.headlineLine1 === "string" &&
-    typeof value.headlineLine2 === "string" &&
-    typeof value.description === "string" &&
-    typeof value.heroImage === "string" &&
-    typeof value.heroImageAlt === "string";
-}
 
 const lines = (value: string[]) => (value ?? []).join("\n");
 const parseLines = (value: string) => value.split("\n").map((item) => item.trim()).filter(Boolean);
@@ -71,23 +37,11 @@ function Icon({ children }: { children: React.ReactNode }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">{children}</svg>;
 }
 
-export default function PromotionsWorkspace({ initialPromos, initialPricingTables, initialCampaign }: Props) {
+export default function PromotionsWorkspace({ initialPromos, initialCampaign }: Props) {
   const router = useRouter();
   const [promos, setPromos] = useState(initialPromos);
   const [saving, setSaving] = useState(false);
-  const [pricingTables, setPricingTables, , pricingStorageError] = useAdminLocalStorage(
-    PRICING_STORAGE_KEY,
-    initialPricingTables,
-    "Pricing table changes",
-    isPricingTables,
-  );
-  const [activeTableTab, setActiveTableTab] = useState<"facials" | "drips">("facials");
-  const [campaign, setCampaign, , campaignStorageError] = useAdminLocalStorage(
-    CAMPAIGN_STORAGE_KEY,
-    initialCampaign,
-    "Campaign changes",
-    isPromoCampaign,
-  );
+  const [campaign, setCampaign] = useState(initialCampaign);
   const [todayDate, setTodayDate] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | "active" | "inactive" | "expired">("all");
@@ -97,7 +51,6 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
   const [imagePreview, setImagePreview] = useState("");
   const [notice, setNotice] = useState("");
   const [pendingDelete, setPendingDelete] = useState<PromoCard | null>(null);
-  const storageError = [pricingStorageError, campaignStorageError].filter(Boolean).join(" ");
 
   useEffect(() => {
     queueMicrotask(() => setTodayDate(new Date().toISOString().slice(0, 10)));
@@ -209,36 +162,26 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
     }
   }
 
-  function addPricingTable() {
-    const id = `${activeTableTab === "facials" ? "custom-facial" : "custom-drip"}-${Date.now()}`;
-    const next: PricingTable = {
-      id,
-      title: activeTableTab === "facials" ? "New Facial Package" : "New Drip Package",
-      subtitle: "Add a short package description",
-      packageType: activeTableTab === "facials" ? "5+1" : "10+2",
-      rows: [],
-    };
-    setPricingTables((current) => [...current, next]);
-    setNotice("New package added. Add its treatment rows and prices below.");
-  }
-
-  function removePricingTable(id: string) {
-    setPricingTables((current) => current.filter((table) => table.id !== id));
-    setNotice("Package removed.");
-  }
-
-  function addPricingRow(id: string) {
-    setPricingTables((current) => current.map((table) => table.id === id ? {
-      ...table,
-      rows: [...table.rows, { name: "New treatment", regular: 0, promo: 0, package: 0, effective: 0 }],
-    } : table));
-  }
-
-  function removePricingRow(id: string, index: number) {
-    setPricingTables((current) => current.map((table) => table.id === id ? {
-      ...table,
-      rows: table.rows.filter((_, rowIndex) => rowIndex !== index),
-    } : table));
+  async function saveCampaign(next: PromoCampaignSettings) {
+    setSaving(true);
+    try {
+      const response = await fetch("/api/admin/promotion-campaign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ campaign: next }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to save the campaign.");
+      setCampaign(result.campaign as PromoCampaignSettings);
+      setNotice("Campaign saved to Supabase. Reload the public Promotions page to see the change.");
+      router.refresh();
+      return true;
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to save the campaign.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function confirmDelete() {
@@ -350,13 +293,12 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
           <div>
             <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">Website management</p>
             <h1 className="mt-2 font-seasons text-[clamp(2.2rem,4vw,3.2rem)] leading-none text-[#4C5534]">Promotions</h1>
-            <p className="mt-3 font-montserrat text-[10px] leading-5 text-[#80755F]">Promotion cards and images save to Supabase and appear on the public website. The campaign banner and package tables remain browser drafts.</p>
+            <p className="mt-3 font-montserrat text-[10px] leading-5 text-[#80755F]">Promotion cards, images, and the campaign hero save to Supabase and appear on the public website.</p>
           </div>
 
         </div>
       </header>
-      {storageError && <p role="alert" className="mx-auto mt-4 max-w-[1280px] rounded-xl border border-[#9a4d42]/20 bg-[#f7e9e5] px-4 py-3 font-montserrat text-[10px] text-[#8d4a40]">{storageError}</p>}
-      <PromoCampaignHero campaign={campaign} editable onChange={setCampaign} onSave={() => setNotice("Campaign banner saved as a browser draft only.")} />
+      <PromoCampaignHero campaign={campaign} editable onSave={saveCampaign} saving={saving} />
       <section className="mx-auto max-w-[1280px] px-6 py-7 md:px-10">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <article className="rounded-[18px] border border-[#80755F]/15 bg-[#F7F2E8] px-5 py-4">
@@ -428,31 +370,6 @@ export default function PromotionsWorkspace({ initialPromos, initialPricingTable
           }) : <p className="px-6 py-14 text-center font-montserrat text-xs text-[#80755F]">No promotions found for this search or status.</p>}
         </div>
 
-        <section className="mt-12 border-t border-[#80755F]/15 pt-8">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-            <div><h2 className="font-seasons text-2xl text-[#4C5534]">Treatment packages</h2></div>
-            <div className="inline-flex rounded-full border border-[#80755F]/20 bg-white p-1">
-              <button type="button" onClick={() => setActiveTableTab("facials")} className={`rounded-full px-4 py-2 font-montserrat text-[9px] font-semibold ${activeTableTab === "facials" ? "bg-[#4C5534] text-white" : "text-[#4C5534]"}`}>Facial packages</button>
-              <button type="button" onClick={() => setActiveTableTab("drips")} className={`rounded-full px-4 py-2 font-montserrat text-[9px] font-semibold ${activeTableTab === "drips" ? "bg-[#4C5534] text-white" : "text-[#4C5534]"}`}>Aesthera drips</button>
-            </div>
-          </div>
-          <div className="mt-5 space-y-5">
-            {(activeTableTab === "facials" ? pricingTables.filter((table) => table.id.includes("facial") || table.id.startsWith("custom-facial")) : pricingTables.filter((table) => table.id.includes("drip") || table.id.startsWith("custom-drip"))).map((table) => (
-              <PricingTableBlock
-                key={table.id}
-                table={table}
-                adminMode
-                onSave={(next: PricingTable) => setPricingTables((current) => current.map((item) => item.id === next.id ? next : item))}
-                onRemove={() => removePricingTable(table.id)}
-                onAddRow={() => addPricingRow(table.id)}
-                onRemoveRow={(index) => removePricingRow(table.id, index)}
-              />
-            ))}
-            <div className="flex justify-end">
-              <button type="button" onClick={addPricingTable} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#4C5534]/25 px-5 font-montserrat text-[9px] font-semibold uppercase text-[#4C5534] hover:bg-[#F5F1E7]">+ Add package</button>
-            </div>
-          </div>
-        </section>
       </section>
       {pendingDelete && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#172119]/55 px-5 py-8 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingDelete(null); }}><section role="alertdialog" aria-modal="true" aria-labelledby="delete-promo-title" className="w-full max-w-[440px] rounded-[24px] border border-[#4C5534]/10 bg-[#FFFCF3] p-6 shadow-2xl"><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#8A5148]">Remove promotion</p><h2 id="delete-promo-title" className="font-seasons mt-2 text-2xl">Are you sure?</h2><p className="mt-3 font-montserrat text-xs leading-6 text-[#80755F]">Remove <strong>{pendingDelete.title}</strong> from the promotions list?</p><div className="mt-7 flex justify-end gap-2"><button type="button" onClick={() => setPendingDelete(null)} className="min-h-11 rounded-full border border-[#4C5534]/20 px-5 font-montserrat text-[9px] font-semibold uppercase">Cancel</button><button type="button" onClick={confirmDelete} className="min-h-11 rounded-full bg-[#8A5148] px-5 font-montserrat text-[9px] font-semibold uppercase text-white">Remove</button></div></section></div>}
       {notice && <div role="status" className="fixed bottom-5 right-5 z-[60] max-w-sm rounded-2xl border border-[#80755F]/15 bg-[#F7F2E8] px-5 py-4 font-montserrat text-[10px] leading-5 text-[#4F6442] shadow-xl">{notice}</div>}

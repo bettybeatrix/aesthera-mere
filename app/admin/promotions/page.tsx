@@ -1,5 +1,5 @@
 import PromotionsWorkspace from "@/components/admin/PromotionsWorkspace";
-import { getAllPromos, getPricingTables } from "@/lib/promos";
+import { getAllPromos } from "@/lib/promos";
 import { getPromoCampaign } from "@/lib/promo-campaign";
 import { Suspense } from "react";
 
@@ -8,16 +8,14 @@ export const metadata = {
 };
 
 async function PublishedPromotionsWorkspace() {
-  const [promos, pricingTables, campaign] = await Promise.all([
+  const [promos, campaign] = await Promise.all([
     getAllPromos(),
-    getPricingTables(),
     getPromoCampaign(),
   ]);
 
   return (
     <PromotionsWorkspace
       initialPromos={promos}
-      initialPricingTables={pricingTables}
       initialCampaign={campaign}
     />
   );
