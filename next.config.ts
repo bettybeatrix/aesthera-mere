@@ -8,11 +8,11 @@ const nextConfig: NextConfig = {
   /* config options here */
   images: {
     qualities: [75, 85, 90],
-    remotePatterns: supabaseHost ? [{
-      protocol: "https",
+    remotePatterns: supabaseHost ? ["promotion-images", "doctor-images"].map((bucket) => ({
+      protocol: "https" as const,
       hostname: supabaseHost,
-      pathname: "/storage/v1/object/public/promotion-images/**",
-    }] : [],
+      pathname: `/storage/v1/object/public/${bucket}/**`,
+    })) : [],
   },
   experimental: {
     agentFeedback: true,

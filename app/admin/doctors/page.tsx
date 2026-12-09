@@ -7,13 +7,13 @@ export const metadata = {
   description: "Manage doctor profiles displayed on the Aesthera Mère website.",
 };
 
-async function DoctorDraftWorkspace() {
+async function DoctorWorkspace() {
   const doctors = await getDoctorProfiles();
   return <DoctorsWorkspace initialDoctors={doctors} />;
 }
 
 export default function AdminDoctorsPage() {
   return <Suspense fallback={<div className="p-8">Loading doctor profiles…</div>}>
-    <DoctorDraftWorkspace />
+    <DoctorWorkspace />
   </Suspense>;
 }

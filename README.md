@@ -37,14 +37,12 @@ real requests in the Supabase dashboard in the meantime. If the database or key 
 unavailable, the public booking form shows an error and does not claim the request
 was sent.
 
-### Doctor profile drafts
+### Doctor profile editing
 
-The Doctors admin page starts from the published Supabase doctor profiles. Edits, additions,
-availability changes, and removals are drafts saved in the current browser. Use
-**Preview drafts** to see the public Doctors page layout with those drafts; the
-public site is not changed. When editing an existing profile, **Copy website details**
-replaces the form's content fields with the current public version without changing
-saved schedule or leave information. Save afterward to keep that copy as a draft.
+The Doctors admin page saves profile details, availability, additions, and removals
+to Supabase. Portrait and optional homepage card image uploads go to the public
+`doctor-images` storage bucket. Saved profiles appear on the public Doctors page
+and homepage. The preview shows unsaved form changes before publishing.
 
 ### Doctor profile table
 
@@ -61,8 +59,9 @@ node --env-file=.env.local scripts/seed-doctor-profiles.mjs
 The seed inserts only missing doctor IDs; it does not replace existing rows. Row level
 security is enabled and browser roles have no table access. The public Doctors page
 and homepage doctor cards read published profiles from Supabase on the server. The
-admin editor starts with those profiles but still saves changes only as browser drafts
-until admin access and publishing are added.
+admin editor saves through the server API. Admin access control is still deferred.
+For a new environment, run `node --env-file=.env.local scripts/setup-doctor-storage.mjs`
+to create the image bucket.
 
 ### Treatment results
 
