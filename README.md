@@ -63,6 +63,20 @@ admin editor saves through the server API. Admin access control is still deferre
 For a new environment, run `node --env-file=.env.local scripts/setup-doctor-storage.mjs`
 to create the image bucket.
 
+### Testimonials
+
+The homepage and `/admin/testimonials` read from the `public.testimonials` table.
+The admin editor saves review text, display name, optional detail and rating, featured
+placement, and review status through `/api/admin/testimonials`. Only approved entries
+appear on the homepage. Hiding or deleting a review removes it from the homepage.
+
+For a new environment, apply
+`supabase/migrations/20261209000000_testimonials.sql` in the Supabase SQL Editor,
+then run `node --env-file=.env.local scripts/seed-testimonials.mjs` to add the eight
+existing website reviews. The seed skips records already in the table. Row level
+security is enabled and browser roles have no direct table access. Admin login is
+still deferred, as with the other live content editors.
+
 ### Treatment results
 
 The Results migration was applied to the Aesthera Mère Supabase project on December

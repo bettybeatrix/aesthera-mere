@@ -2,7 +2,7 @@ import type { StaticImageData } from "next/image";
 import { treatmentCategories, type TreatmentCategory } from "@/data/treatments";
 import type { TreatmentResult } from "@/data/results";
 import { getTreatmentResults } from "@/lib/results";
-import { featuredTestimonials, supportingTestimonials } from "@/data/testimonials";
+import { getTestimonials } from "@/lib/testimonials";
 import { FAQ_ITEMS, type FAQItem } from "@/app/faq/faqData";
 import type { HomeDoctor } from "@/data/doctor-page";
 import { getDoctorProfiles } from "@/lib/doctors";
@@ -63,7 +63,8 @@ export async function getPublicResults(): Promise<TreatmentResult[]> {
 }
 
 export async function getPublicTestimonials() {
-  return { featured: featuredTestimonials, supporting: supportingTestimonials };
+  const approved = (await getTestimonials()).filter((item) => item.status === "approved");
+  return { featured: approved.filter((item) => item.isFeatured), supporting: approved.filter((item) => !item.isFeatured) };
 }
 
 export async function getPublicFAQs(): Promise<FAQItem[]> {

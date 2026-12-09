@@ -27,10 +27,13 @@ async function HomePromos() {
   return <div data-scroll-reveal="up"><Promos promotions={promotions} /></div>;
 }
 
+async function HomeTestimonials() {
+  const testimonials = await getPublicTestimonials();
+  return <div data-scroll-reveal="up"><Testimonials featuredTestimonials={testimonials.featured} supportingTestimonials={testimonials.supporting} /></div>;
+}
+
 export default async function Home() {
-  const [treatments, testimonials] = await Promise.all([
-    getPublicTreatmentCategories(), getPublicTestimonials(),
-  ]);
+  const treatments = await getPublicTreatmentCategories();
   return (
     <>
       <Navbar />
@@ -55,9 +58,9 @@ export default async function Home() {
         </Suspense>
 
         {/* 5. Client Testimonials */}
-        <div data-scroll-reveal="up">
-          <Testimonials featuredTestimonials={testimonials.featured} supportingTestimonials={testimonials.supporting} />
-        </div>
+        <Suspense fallback={<div className="min-h-[450px] bg-[#FFFCF3]" aria-label="Loading testimonials" />}>
+          <HomeTestimonials />
+        </Suspense>
 
         {/* 6. About Aesthera */}
         <div data-scroll-reveal="up">
