@@ -143,6 +143,8 @@ The Promotions and Results write routes accept same-origin requests from the loc
 development site and `https://aesthera-mere.vercel.app`. Admin authentication is not
 enabled yet, so anyone who opens those admin pages on the production site can change
 public cards and photos. Booking request data remains protected separately.
+The previous browser-only sign-in screen has been removed until real admin access
+is implemented; visiting `/admin/login` redirects to the admin workspace.
 The "Official Treatment Packages" section below the offer cards is stored in
 `promotion_packages`. Apply `supabase/migrations/20261209030000_promotion_packages.sql`
 and run `node --env-file=.env.local --experimental-strip-types scripts/seed-promotion-packages.mjs`
