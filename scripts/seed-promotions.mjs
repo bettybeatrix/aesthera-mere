@@ -5,7 +5,9 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SECRET_KEY;
 if (!url || !key) throw new Error("Supabase URL and secret key are required.");
 
-const promos = JSON.parse(await readFile(new URL("../data/promotions-seed.json", import.meta.url), "utf8"));
+const archivedIds = new Set(["ultraformer-mpt", "glass-skin-juvetox", "thera-luhilo-snow", "lemon-bottle-slimming", "botox-theratox"]);
+const promos = JSON.parse(await readFile(new URL("../data/promotions-seed.json", import.meta.url), "utf8"))
+  .filter((promo) => !archivedIds.has(promo.id));
 if (!Array.isArray(promos) || promos.some((promo) => !promo.id || !promo.image)) {
   throw new Error("Promotion seed data is invalid.");
 }

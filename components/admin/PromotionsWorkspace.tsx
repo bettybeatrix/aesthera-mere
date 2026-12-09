@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { PromoCard, PromoCategory, PromoCampaignSettings } from "@/types/promo";
 import PromoCampaignHero from "@/components/promos/PromoCampaignHero";
+import PromotionPackagesEditor from "@/components/admin/PromotionPackagesEditor";
+import type { MenuCategory } from "@/app/promos/holidayMenu";
 
-type Props = { initialPromos: PromoCard[]; initialCampaign: PromoCampaignSettings };
+type Props = { initialPromos: PromoCard[]; initialCampaign: PromoCampaignSettings; initialPackages: MenuCategory[] };
 type PromoForm = Omit<PromoCard, "id">;
 
 const blank: PromoForm = {
@@ -37,7 +39,7 @@ function Icon({ children }: { children: React.ReactNode }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">{children}</svg>;
 }
 
-export default function PromotionsWorkspace({ initialPromos, initialCampaign }: Props) {
+export default function PromotionsWorkspace({ initialPromos, initialCampaign, initialPackages }: Props) {
   const router = useRouter();
   const [promos, setPromos] = useState(initialPromos);
   const [saving, setSaving] = useState(false);
@@ -293,7 +295,7 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign }: 
           <div>
             <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">Website management</p>
             <h1 className="mt-2 font-seasons text-[clamp(2.2rem,4vw,3.2rem)] leading-none text-[#4C5534]">Promotions</h1>
-            <p className="mt-3 font-montserrat text-[10px] leading-5 text-[#80755F]">Promotion cards, images, and the campaign hero save to Supabase and appear on the public website.</p>
+            <p className="mt-3 font-montserrat text-[10px] leading-5 text-[#80755F]">Promotion cards, campaign hero, and treatment packages save to Supabase and appear on the public website.</p>
           </div>
 
         </div>
@@ -371,6 +373,7 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign }: 
         </div>
 
       </section>
+      <PromotionPackagesEditor initialMenu={initialPackages} />
       {pendingDelete && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#172119]/55 px-5 py-8 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPendingDelete(null); }}><section role="alertdialog" aria-modal="true" aria-labelledby="delete-promo-title" className="w-full max-w-[440px] rounded-[24px] border border-[#4C5534]/10 bg-[#FFFCF3] p-6 shadow-2xl"><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#8A5148]">Remove promotion</p><h2 id="delete-promo-title" className="font-seasons mt-2 text-2xl">Are you sure?</h2><p className="mt-3 font-montserrat text-xs leading-6 text-[#80755F]">Remove <strong>{pendingDelete.title}</strong> from the promotions list?</p><div className="mt-7 flex justify-end gap-2"><button type="button" onClick={() => setPendingDelete(null)} className="min-h-11 rounded-full border border-[#4C5534]/20 px-5 font-montserrat text-[9px] font-semibold uppercase">Cancel</button><button type="button" onClick={confirmDelete} className="min-h-11 rounded-full bg-[#8A5148] px-5 font-montserrat text-[9px] font-semibold uppercase text-white">Remove</button></div></section></div>}
       {notice && <div role="status" className="fixed bottom-5 right-5 z-[60] max-w-sm rounded-2xl border border-[#80755F]/15 bg-[#F7F2E8] px-5 py-4 font-montserrat text-[10px] leading-5 text-[#4F6442] shadow-xl">{notice}</div>}
     </main>

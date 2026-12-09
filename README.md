@@ -119,7 +119,7 @@ see saved changes.
 ### Promotions editor
 
 The Promotions table was created in the Aesthera Mère Supabase project and seeded
-with the 17 current website offers on December 7, 2026. For a new environment,
+with the current website offers on December 7, 2026. For a new environment,
 apply `supabase/migrations/20261207050000_promotions.sql`, then run:
 
 ```bash
@@ -143,8 +143,13 @@ The Promotions and Results write routes accept same-origin requests from the loc
 development site and `https://aesthera-mere.vercel.app`. Admin authentication is not
 enabled yet, so anyone who opens those admin pages on the production site can change
 public cards and photos. Booking request data remains protected separately.
-The package pricing draft editor was removed because those tables do not appear
-on the public Promotions page. Package offers are edited through the promotion cards.
+The "Official Treatment Packages" section below the offer cards is stored in
+`promotion_packages`. Apply `supabase/migrations/20261209030000_promotion_packages.sql`
+and run `node --env-file=.env.local --experimental-strip-types scripts/seed-promotion-packages.mjs`
+in a new environment. The seed uses the existing public package names and prices
+and preserves later edits. Admin package fields mirror the public categories,
+treatment rows, session counts, and prices. The five older offers that were hidden
+from the public page were archived in Supabase so they no longer appear in admin.
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 

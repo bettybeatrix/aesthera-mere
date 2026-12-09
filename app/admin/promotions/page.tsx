@@ -1,6 +1,7 @@
 import PromotionsWorkspace from "@/components/admin/PromotionsWorkspace";
 import { getAllPromos } from "@/lib/promos";
 import { getPromoCampaign } from "@/lib/promo-campaign";
+import { getPromotionPackages } from "@/lib/promotion-packages";
 import { Suspense } from "react";
 
 export const metadata = {
@@ -8,15 +9,17 @@ export const metadata = {
 };
 
 async function PublishedPromotionsWorkspace() {
-  const [promos, campaign] = await Promise.all([
+  const [promos, campaign, packages] = await Promise.all([
     getAllPromos(),
     getPromoCampaign(),
+    getPromotionPackages(),
   ]);
 
   return (
     <PromotionsWorkspace
       initialPromos={promos}
       initialCampaign={campaign}
+      initialPackages={packages}
     />
   );
 }

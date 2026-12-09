@@ -49,14 +49,6 @@ type AssistantCoreReply = AssistantReply & { stage?: AssistantStage };
 
 type Entry = { id: string; question: string; answer: string; href: string; aliases?: string[] };
 
-const archivedPromoIds = new Set([
-  "ultraformer-mpt",
-  "glass-skin-juvetox",
-  "thera-luhilo-snow",
-  "lemon-bottle-slimming",
-  "botox-theratox",
-]);
-
 const peso = (value?: number) => value === undefined ? "" : `₱${value.toLocaleString("en-PH")}`;
 
 async function websiteEntries(doctors: DoctorProfile[], categories: TreatmentCategory[], question: string) {
@@ -71,9 +63,7 @@ async function websiteEntries(doctors: DoctorProfile[], categories: TreatmentCat
   ]);
   const promos = promoResult.items;
   const results = resultResult.items;
-  // Match the public Promos page exactly: getPromos handles activity/expiry,
-  // while this list hides legacy duplicates that the page also archives.
-  const publicPromos = promos.filter((promo) => !archivedPromoIds.has(promo.id));
+  const publicPromos = promos;
   const promoLine = (promo: (typeof publicPromos)[number]) =>
     `**${promo.title}:** **${promo.promoPriceLabel || peso(promo.promoPrice) || "price confirmed by the clinic"}**`;
 

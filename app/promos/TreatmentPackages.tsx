@@ -1,21 +1,13 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import { holidayMenu, type MenuCollection } from "./holidayMenu";
+import type { MenuCategory, MenuCollection } from "./holidayMenu";
 import styles from "./TreatmentPackages.module.css";
 
 const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 });
 const money = (value: number) => peso.format(value);
 const pesoWithCents = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const sessionMoney = (value: number) => Number.isInteger(value) ? money(value) : pesoWithCents.format(value);
-
-const packageCategories = holidayMenu.map((category) => ({
-  ...category,
-  collections: category.collections.map((collection) => ({
-    ...collection,
-    rows: collection.rows.filter((row) => row.offerPrice !== undefined && row.includedSessions !== undefined),
-  })).filter((collection) => collection.rows.length > 0),
-})).filter((category) => category.collections.length > 0);
 
 function Collection({ collection, expanded, onToggle }: { collection: MenuCollection; expanded: boolean; onToggle: () => void }) {
   const offers = collection.rows.filter((row) => row.offerPrice !== undefined && row.includedSessions !== undefined);
@@ -79,7 +71,8 @@ function Collection({ collection, expanded, onToggle }: { collection: MenuCollec
   </section>;
 }
 
-export default function TreatmentPackages() {
+export default function TreatmentPackages({ menu }: { menu: MenuCategory[] }) {
+  const packageCategories = menu;
   const [selectedCategory, setSelectedCategory] = useState(packageCategories[0].id);
   const activeCategory = packageCategories.find((category) => category.id === selectedCategory) ?? packageCategories[0];
   const [expandedGroup, setExpandedGroup] = useState<string | null>(packageCategories[0].collections[0].id);

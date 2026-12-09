@@ -8,14 +8,7 @@ import PromoHeroSlideshow from "./PromoHeroSlideshow";
 import PromosList from "./PromosList";
 import { getPromos } from "@/lib/promos";
 import { getPromoCampaign } from "@/lib/promo-campaign";
-
-const archivedPromoIds = new Set([
-  "ultraformer-mpt",
-  "glass-skin-juvetox",
-  "thera-luhilo-snow",
-  "lemon-bottle-slimming",
-  "botox-theratox",
-]);
+import { getPromotionPackages } from "@/lib/promotion-packages";
 
 export const metadata: Metadata = {
   title: "Promos & Packages | Aesthera Mère Beauty Creations",
@@ -82,12 +75,13 @@ async function PromosContent() {
   // build-time prerendering.
   await connection();
 
-  const promos = await getPromos();
+  const [promos, packages] = await Promise.all([getPromos(), getPromotionPackages()]);
 
   return (
     <>
       <PromosList
-        promos={promos.filter((promo) => !archivedPromoIds.has(promo.id))}
+        promos={promos}
+        packages={packages}
       />
 
       <Consultation />
