@@ -113,6 +113,7 @@ export default function BookingModal({
   const [preview, setPreview] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [submitError, setSubmitError] = useState("");
   const [requestId, setRequestId] = useState("");
 
@@ -220,7 +221,8 @@ export default function BookingModal({
   }
 
   async function confirmRequest() {
-    if (submitting || submitted) return;
+    if (submittingRef.current || submitted) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setSubmitError("");
     try {
@@ -237,6 +239,7 @@ export default function BookingModal({
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Could not send your request. Please try again.");
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }

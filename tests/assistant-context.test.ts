@@ -46,6 +46,18 @@ test("legacy treatment and doctor context IDs remain readable", () => {
   assert.deepEqual(readAssistantContext("option-set-ipl-hair-removal--diode-hair-removal").options, ["ipl-hair-removal", "diode-hair-removal"]);
 });
 
+test("bounded dialogue stages survive treatment and option selection", () => {
+  const overview = writeAssistantContext({ language: "en", topicId: "treatment-ipl-hair-removal", stage: "overview" });
+  assert.equal(readAssistantContext(overview).stage, "overview");
+  const options = writeAssistantContext({ language: "fil", options: ["ipl-hair-removal", "diode-hair-removal"], stage: "options" });
+  assert.equal(readAssistantContext(options).stage, "options");
+  assert.deepEqual(readAssistantContext(options).options, ["ipl-hair-removal", "diode-hair-removal"]);
+  const selected = writeAssistantContext({ language: "fil", options: ["ipl-hair-removal", "diode-hair-removal"], selected: "ipl-hair-removal", stage: "details" });
+  assert.equal(readAssistantContext(selected).stage, "details");
+  assert.equal(readAssistantContext(selected).selected, "ipl-hair-removal");
+  assert.equal(readAssistantContext("c4-en-x-treatment-ipl-hair-removal").topicId, undefined);
+});
+
 test("malformed or oversized client context is discarded", () => {
   for (const value of ["c2-en-pair-1-unknown", "c2-en-pair-3-ipl--diode", "c2-en-option-set-a--a", "treatment-<script>", "x".repeat(121)]) {
     const parsed = readAssistantContext(value);

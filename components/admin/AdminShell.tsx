@@ -238,7 +238,7 @@ function AdminWorkspaceShell({ children, onLogout }: { children: ReactNode; onLo
           </div>
         </header>
 
-        {bookingWorkspace && <p className="mx-5 mt-4 rounded-xl border border-[#80755F]/20 bg-[#F7F2E8] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#4C5534] sm:mx-8 lg:mx-10">This clinic workspace uses browser-saved sample records. Website booking requests are stored separately and do not appear here yet.</p>}
+        {bookingWorkspace && <p className="mx-5 mt-4 rounded-xl border border-[#80755F]/20 bg-[#F7F2E8] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#4C5534] sm:mx-8 lg:mx-10">The sample schedule is saved in this browser. Website booking requests appear separately in Appointments and Calendar with authorized clinic access.</p>}
         {children}
       </div>
     </div>

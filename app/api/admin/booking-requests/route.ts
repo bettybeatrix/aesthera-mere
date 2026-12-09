@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { BOOKING_REQUEST_COLUMNS, parseStatusChange } from "@/lib/admin-booking-requests";
+import { parseCalendarRange } from "@/lib/admin-calendar-requests";
 
 const headers = { "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" };
 const fail = (message: string, status: number) => Response.json({ error: message }, { status, headers });
@@ -24,6 +25,20 @@ export async function GET(request: Request) {
   try {
     const db = await authorize(request);
     if (!db) return fail("Unauthorized.", 401);
+    const url = new URL(request.url);
+    const hasRange = url.searchParams.has("from") || url.searchParams.has("to");
+    const range = hasRange ? parseCalendarRange(url.searchParams.get("from"), url.searchParams.get("to")) : null;
+    if (hasRange && !range) return fail("Invalid calendar date range.", 400);
+    if (range) {
+      const { data, error } = await db.from("booking_requests")
+        .select(BOOKING_REQUEST_COLUMNS)
+        .gte("preferred_date", range.from).lte("preferred_date", range.to)
+        .order("preferred_date", { ascending: true })
+        .order("preferred_time", { ascending: true })
+        .limit(1001);
+      if (error) return fail("Unable to load booking requests.", 503);
+      return Response.json({ requests: (data ?? []).slice(0, 1000), truncated: (data?.length ?? 0) > 1000 }, { headers });
+    }
     const { data, error } = await db.from("booking_requests")
       .select(BOOKING_REQUEST_COLUMNS)
       .order("created_at", { ascending: false })
@@ -48,11 +63,12 @@ export async function PATCH(request: Request) {
     const value: unknown = JSON.parse(body);
     if (!value || typeof value !== "object" || Array.isArray(value)) return fail("Invalid request.", 400);
     const { id } = value as { id?: unknown };
-    const status = parseStatusChange(Object.fromEntries(Object.entries(value).filter(([key]) => key !== "id")));
-    if (typeof id !== "string" || !uuid.test(id) || !status || Object.keys(value).length !== 2) return fail("Invalid request.", 400);
-    const { data, error } = await db.from("booking_requests").update({ status }).eq("id", id).select(BOOKING_REQUEST_COLUMNS).maybeSingle();
+    const update = parseStatusChange(Object.fromEntries(Object.entries(value).filter(([key]) => key !== "id")));
+    if (typeof id !== "string" || !uuid.test(id) || !update || Object.keys(value).length !== 3) return fail("Invalid request.", 400);
+    const { data, error } = await db.from("booking_requests").update({ status: update.status })
+      .eq("id", id).eq("status", update.expectedStatus).select(BOOKING_REQUEST_COLUMNS).maybeSingle();
     if (error) return fail("Unable to update booking request.", 503);
-    if (!data) return fail("Booking request not found.", 404);
+    if (!data) return fail("This request changed or is unavailable. Refresh the list before trying again.", 409);
     return Response.json({ request: data }, { headers });
   } catch {
     return fail("Invalid request.", 400);

@@ -17,8 +17,9 @@ import {
 } from "@/lib/assistant-availability";
 import type { DoctorProfile } from "@/types/doctor";
 import { buildTreatmentAliases, buildTreatmentAnswer, buildTreatmentPriceBlock, containsTreatmentPhrase, normalizeSearchText, treatmentMatchScore, treatmentQuestionIntent, unconfirmedTreatmentDetail, type TreatmentKnowledge, type UnconfirmedTreatmentDetail } from "@/lib/assistant-content";
-import { readAssistantContext, writeAssistantContext, type AssistantContext } from "@/lib/assistant-context";
+import { readAssistantContext, writeAssistantContext, type AssistantContext, type AssistantStage } from "@/lib/assistant-context";
 import { catalogPage } from "@/lib/assistant-catalog";
+import { isRepeatRequest, isStandaloneTreatmentName, resolveTreatmentChoice } from "@/lib/assistant-dialogue";
 import { generateGroundedReply, groundedGenerationEnabled, shouldGenerateGroundedReply, type GroundedFact } from "@/lib/assistant-grounding";
 import {
   asksAssistantIdentity,
@@ -44,6 +45,7 @@ export type AssistantReply = {
   mode: "website" | "gemini";
   contextId?: string;
 };
+type AssistantCoreReply = AssistantReply & { stage?: AssistantStage };
 
 type Entry = { id: string; question: string; answer: string; href: string; aliases?: string[] };
 
@@ -163,13 +165,14 @@ async function websiteEntries(doctors: DoctorProfile[], categories: TreatmentCat
 
 const reply = (
   text: string,
-  options: { consult?: boolean; mode?: AssistantReply["mode"]; contextId?: string } = {},
-): AssistantReply => ({
+  options: { consult?: boolean; mode?: AssistantReply["mode"]; contextId?: string; stage?: AssistantStage } = {},
+): AssistantCoreReply => ({
   text: text.replace(/\s*—\s*/g, ": "),
   sources: [],
   consult: options.consult ?? false,
   mode: options.mode ?? "website",
   ...(options.contextId ? { contextId: options.contextId } : {}),
+  ...(options.stage ? { stage: options.stage } : {}),
 });
 
 const medical = (language: AssistantLanguage) => reply(
@@ -356,6 +359,7 @@ const treatmentInformation = (
   mode: AssistantReply["mode"],
   categories: TreatmentCategory[],
   consult = false,
+  intentOverride?: "availability" | "details" | "price",
 ) => {
   const treatment = categories
     .flatMap((category) => category.groups.flatMap((group) => group.treatments))
@@ -378,22 +382,28 @@ const treatmentInformation = (
   const intro = language === "fil"
     ? `Yes, may **${treatment.name}** ang Aesthera Mère${hairRemoval && topic ? ` para sa ${topic}` : ""}.`
     : `Yes, Aesthera Mère offers **${treatment.name}**${hairRemoval && topic ? ` for ${topic}` : ""}.`;
-  const intent = treatmentQuestionIntent(question);
+  const intent = intentOverride ?? treatmentQuestionIntent(question);
+  const standaloneName = isStandaloneTreatmentName(question, treatment);
   const group = categories.flatMap((category) => category.groups).find((item) => item.treatments.some((option) => option.slug === treatment.slug));
   const relatedOptions = group?.treatments.filter((option) => !hairRemoval || /hair\s*removal/i.test(option.name)) ?? [];
   if (consult && intent !== "price") {
-    return reply(`${intro}\n\n${language === "fil" ? "Pindutin ang Book Now para mag-send ng appointment request. Iko-confirm pa rin ng clinic ang doctor, date, time, at final details." : "Tap Book Now to send an appointment request. The clinic will still confirm the doctor, date, time, and final details."}`, { mode, consult: true, contextId: entry.id });
+    return reply(`${intro}\n\n${language === "fil" ? "Pindutin ang Book Now para mag-send ng appointment request. Iko-confirm pa rin ng clinic ang doctor, date, time, at final details." : "Tap Book Now to send an appointment request. The clinic will still confirm the doctor, date, time, and final details."}`, { mode, consult: true, contextId: entry.id, stage: "details" });
   }
   if (intent === "availability") {
     const summary = treatment.cardDescription || treatment.description;
+    const focus = standaloneName && treatment.benefits.length
+      ? `\n\n${treatment.benefits.slice(0, 2).map((item) => `- ${item}`).join("\n")}` : "";
+    const overview = standaloneName ? `**${treatment.name}**\n\n${summary}${focus}` : `${intro} ${summary}`;
     const followUp = relatedOptions.length > 1
       ? language === "fil" ? "Gusto mo bang makita ang available options?" : "Would you like to see the available options?"
       : language === "fil" ? "Gusto mo bang makita ang prices at package options?" : "Would you like to see the prices and package options?";
-    return reply(`${intro} ${summary}\n\n${followUp}`, { mode, consult, contextId: entry.id });
+    return reply(`${overview}\n\n${followUp}`, { mode, consult, contextId: entry.id, stage: "overview" });
   }
   if (intent === "price") {
     const priceIntro = language === "fil" ? `Ito ang displayed prices ng **${treatment.name}**:` : `Here are the displayed prices for **${treatment.name}**:`;
-    return reply(`${priceIntro}\n\n${buildTreatmentPriceBlock(treatment)}\n\n${language === "fil" ? "Iko-confirm ng clinic ang final price at treatment area bago ang procedure." : "The clinic will confirm the final price and treatment area before the procedure."}${consult ? `\n\n${language === "fil" ? "Pindutin ang Book Now para mag-request ng appointment." : "Tap Book Now to request an appointment."}` : ""}`, { mode, consult, contextId: entry.id });
+    const wantsExplanation = /\b(?:what is|tell me about|explain|ano ang|ano yung|ano ang ginagawa)\b/.test(q);
+    const explanation = wantsExplanation ? `**${treatment.name}**\n\n${treatment.description}\n\n` : "";
+    return reply(`${explanation}${priceIntro}\n\n${buildTreatmentPriceBlock(treatment)}\n\n${language === "fil" ? "Iko-confirm ng clinic ang final price at treatment area bago ang procedure." : "The clinic will confirm the final price and treatment area before the procedure."}${consult ? `\n\n${language === "fil" ? "Pindutin ang Book Now para mag-request ng appointment." : "Tap Book Now to request an appointment."}` : ""}`, { mode, consult, contextId: entry.id, stage: "price" });
   }
   const details = treatment.description;
   const listedFocus = treatment.benefits.filter((item) => item.trim()).slice(0, 3);
@@ -404,7 +414,7 @@ const treatmentInformation = (
   const more = /^(?:more|tell me more|details|more details)[?!.\s]*$/.test(q) && details === (treatment.cardDescription || treatment.description)
     ? language === "fil" ? "Wala pang dagdag na treatment detail sa public listing; puwedeng i-confirm ito sa clinic." : "The public listing does not give further treatment details; the clinic can confirm them."
     : "";
-  return reply(`**${treatment.name}**\n\n${details}${focus}${extra ? `\n\n${extra}` : ""}${more ? `\n\n${more}` : ""}`, { mode, consult, contextId: entry.id });
+  return reply(`**${treatment.name}**\n\n${details}${focus}${extra ? `\n\n${extra}` : ""}${more ? `\n\n${more}` : ""}`, { mode, consult, contextId: entry.id, stage: "details" });
 };
 
 const treatmentOptionsInformation = (
@@ -446,10 +456,10 @@ const treatmentOptionsInformation = (
       ? "Iko-confirm ng clinic ang differences, angkop na option, inclusions, eligibility, at final price bago ang procedure."
       : "The clinic will confirm the differences, appropriate option, inclusions, eligibility, and final price before the procedure.";
   const text = language === "fil"
-    ? `${showPrices ? "Narito ang displayed prices ng mga option" : `Ito ang listed ${allHairRemoval ? topic : "options"}`}: ${sharedDescription ? treatments[0].cardDescription || treatments[0].description : ""}\n\n${list}\n\n${showPrices ? comparisonNote : "Aling option ang gusto mong malaman pa?"}`
-    : `${showPrices ? "Here are the displayed prices for these options" : `Here are the listed ${allHairRemoval ? topic : "options"}`}: ${sharedDescription ? treatments[0].cardDescription || treatments[0].description : ""}\n\n${list}\n\n${showPrices ? comparisonNote : "Which option would you like to know more about?"}`;
+    ? `${showPrices ? "Displayed prices ng mga option:" : `Mga ${allHairRemoval ? topic : "treatment"} option:`}\n\n${list}\n\n${showPrices ? comparisonNote : "Aling option ang gusto mong malaman pa?"}`
+    : `${showPrices ? "Displayed prices for these options:" : `${allHairRemoval ? "Hair removal" : "Treatment"} options:`}\n\n${list}\n\n${showPrices ? comparisonNote : "Which option would you like to know more about?"}`;
   const optionSetId = `option-set-${treatments.map((treatment) => treatment.slug).join("--")}`;
-  return reply(text, { mode, consult, contextId: optionSetId.length <= 120 ? optionSetId : undefined });
+  return reply(text, { mode, consult, contextId: optionSetId.length <= 120 ? optionSetId : undefined, stage: "options" });
 };
 
 const treatmentComparisonInformation = (language: AssistantLanguage, entries: Entry[], categories: TreatmentCategory[]) => {
@@ -473,7 +483,7 @@ const treatmentComparisonInformation = (language: AssistantLanguage, entries: En
       ? "Iyan ang documented differences. Iko-confirm ng clinic ang final price at kung alin ang angkop sa iyo."
       : "Those are the documented differences. The clinic can confirm final prices and which option is appropriate for you.";
   const optionSetId = `option-set-${treatments.map((treatment) => treatment.slug).join("--")}`;
-  return reply(`${details}\n\n${prices}\n\n${closing}`, { contextId: optionSetId.length <= 120 ? optionSetId : undefined });
+  return reply(`${details}\n\n${prices}\n\n${closing}`, { contextId: optionSetId.length <= 120 ? optionSetId : undefined, stage: "comparison" });
 };
 
 const treatmentGroupInformation = (
@@ -487,7 +497,7 @@ const treatmentGroupInformation = (
     .find((item) => `treatment-group-${item.slug}` === entry.id);
   if (!group) return combineEntries([entry], mode);
   if (/^(?:all|lahat|what else|show more|more|all options)[?!.\s]*$/.test(normalizeAssistantText(question))) {
-    return reply(`**${group.title}**\n\n${group.treatments.map((treatment) => `- ${treatment.name}`).join("\n")}\n\n${language === "fil" ? "Sabihin ang pangalan ng option para sa details o displayed price." : "Ask about any option for its details or displayed price."}`, { mode, contextId: entry.id });
+    return reply(`**${group.title}**\n\n${group.treatments.map((treatment) => `- ${treatment.name}`).join("\n")}\n\n${language === "fil" ? "Sabihin ang pangalan ng option para sa details o displayed price." : "Ask about any option for its details or displayed price."}`, { mode, contextId: entry.id, stage: "options" });
   }
   const pricesRequested = treatmentQuestionIntent(question) === "price";
   const items = group.treatments.slice(0, pricesRequested ? 6 : 4).map((treatment) =>
@@ -501,7 +511,7 @@ const treatmentGroupInformation = (
   const closing = language === "fil"
     ? "May specific treatment ka bang gustong malaman para maibigay ko ang tamang details?"
     : "Is there a specific treatment you'd like to know more about?";
-  return reply(`${intro}\n\n${items}\n\n${closing}`, { mode, contextId: entry.id });
+  return reply(`${intro}\n\n${items}\n\n${closing}`, { mode, contextId: entry.id, stage: "options" });
 };
 
 const facialOptionsInformation = (language: AssistantLanguage, pricesOnly: boolean, categories: TreatmentCategory[]) => {
@@ -512,7 +522,7 @@ const facialOptionsInformation = (language: AssistantLanguage, pricesOnly: boole
     const examples = facials.slice(0, 4).map((facial) => `• **${facial.name}:** ${facial.cardDescription || facial.description}`).join("\n");
     return reply(language === "fil"
       ? `Yes, may facial treatments ang Aesthera Mère. Ilan sa options:\n\n${examples}\n\nAnong concern ang gusto mong unahin, o gusto mo bang makita ang displayed prices?`
-      : `Yes, Aesthera Mère offers facial treatments. A few options are:\n\n${examples}\n\nSay **all** for every facial, or ask about a specific one.`, { contextId: "catalog-facials-intro" });
+      : `Yes, Aesthera Mère offers facial treatments. A few options are:\n\n${examples}\n\nSay **all** for every facial, or ask about a specific one.`, { contextId: "catalog-facials-intro", stage: "options" });
   }
   const grouped = ["Premium Facial Selections", "Elite Facial Selections"].map((collection) => {
     const items = facials.filter((facial) => facial.collection === collection);
@@ -526,7 +536,7 @@ const facialOptionsInformation = (language: AssistantLanguage, pricesOnly: boole
     : "Tell me your general concern, such as hydration, congestion, acne-prone skin, dullness, or texture. I can narrow down the relevant options without making a personal medical recommendation.";
   return reply(language === "fil"
     ? `Narito ang current Aesthera Mère facial options at displayed prices:\n\n${grouped}\n\n${closing}`
-    : `Here are the current Aesthera Mère facial options and displayed prices:\n\n${grouped}\n\n${closing}`, { contextId: "catalog-facials-intro" });
+    : `Here are the current Aesthera Mère facial options and displayed prices:\n\n${grouped}\n\n${closing}`, { contextId: "catalog-facials-intro", stage: "options" });
 };
 
 const generalPriceListInformation = (language: AssistantLanguage, categories: TreatmentCategory[]) => {
@@ -564,7 +574,7 @@ async function askGemini(model: string, message: string, candidates: { id: strin
   );
 }
 
-async function answerQuestionCore(message: string, state: AssistantContext): Promise<AssistantReply> {
+async function answerQuestionCore(message: string, state: AssistantContext): Promise<AssistantCoreReply> {
   const q = normalizeAssistantText(message);
   const language = conversationLanguage(q, state.language);
   const [doctorResult, categories] = await Promise.all([getDoctorProfiles().then((items) => ({ available: true, items }), () => ({ available: false, items: [] as DoctorProfile[] })), getPublicTreatmentCategories()]);
@@ -669,17 +679,42 @@ async function answerQuestionCore(message: string, state: AssistantContext): Pro
     const page = /^(?:next|next page|more|show more|what else|tell me more|yes|yeah|oo|sige)/.test(q) ? (previousCatalog?.page ?? -1) + 1
       : /^(?:previous|prev|back)/.test(q) ? (previousCatalog?.page ?? 0) - 1 : 0;
     const listing = catalogPage(categories, language, categorySlug, page);
-    if (listing) return reply(listing.text, { contextId: listing.contextId });
+    if (listing) return reply(listing.text, { contextId: listing.contextId, stage: "options" });
   }
   const selectedCategory = categories.find((category) => normalizeSearchText(q) === normalizeSearchText(category.name)
     || /^(?:show|list|all)\s+/.test(q) && normalizeSearchText(q).includes(normalizeSearchText(category.name)));
   if (selectedCategory) {
     const listing = catalogPage(categories, language, selectedCategory.slug);
-    if (listing) return reply(listing.text, { contextId: listing.contextId });
+    if (listing) return reply(listing.text, { contextId: listing.contextId, stage: "options" });
   }
   if (asksTreatmentOverview(q)) return treatmentOverviewInformation(language, categories);
 
   const allTreatments = categories.flatMap((category) => category.groups.flatMap((group) => group.treatments));
+  const presentedOptions = state.options?.length
+    ? validOptions.map((entry) => allTreatments.find((item) => `treatment-${item.slug}` === entry.id)).filter((item): item is (typeof allTreatments)[number] => Boolean(item))
+    : state.stage === "options" && validTopic?.startsWith("treatment-group-")
+      ? categories.flatMap((category) => category.groups).find((group) => `treatment-group-${group.slug}` === validTopic)?.treatments ?? []
+      : state.stage === "options" && state.catalog
+        ? (state.catalog.page < 0 && state.catalog.categorySlug === "facials"
+          ? allTreatments.filter((item) => Boolean(item.collection)).slice(0, 4)
+          : (catalogPage(categories, language, state.catalog.categorySlug, Math.max(0, state.catalog.page))?.names ?? [])
+            .map((name) => allTreatments.find((item) => item.name === name)).filter((item): item is (typeof allTreatments)[number] => Boolean(item)))
+        : [];
+  const chosenOption = presentedOptions.length ? resolveTreatmentChoice(q, presentedOptions) : undefined;
+  if (chosenOption) {
+    const chosenEntry = byId.get(`treatment-${chosenOption.slug}`);
+    if (chosenEntry) {
+      const repeated = state.selected === chosenOption.slug && isStandaloneTreatmentName(q, chosenOption);
+      if (repeated && state.stage === "details") return treatmentInformation(language, chosenEntry, "price", "website", categories);
+      if (repeated && state.stage === "price") return reply(language === "fil"
+        ? `Naipakita ko na ang overview at displayed price ng **${chosenOption.name}**. Aling bahagi ang gusto mong linawin? Puwede ko ring ulitin ang details.`
+        : `We've covered **${chosenOption.name}** and its displayed price. Which part would you like me to clarify? I can also repeat the details.`, { contextId: chosenEntry.id, stage: "clarify" });
+      return treatmentInformation(language, chosenEntry, "details", "website", categories);
+    }
+  }
+  if (validTopic?.startsWith("treatment-") && !validTopic.startsWith("treatment-group-") && isRepeatRequest(q)) {
+    return treatmentInformation(language, byId.get(validTopic)!, "details", "website", categories);
+  }
   const normalizedQuestion = normalizeSearchText(q);
   const explicitTreatment = allTreatments.some((treatment) =>
     buildTreatmentAliases(treatment).some((alias) => alias.length >= 3 && containsTreatmentPhrase(normalizedQuestion, alias)));
@@ -724,7 +759,24 @@ async function answerQuestionCore(message: string, state: AssistantContext): Pro
     if (isBookingIntent(q)) return bookingInformation(language);
     if (validatedContext.id.startsWith("treatment-group-")) return treatmentGroupInformation(language, validatedContext, q, categories, "website");
     if (validatedContext.id.startsWith("treatment-")) {
-      if (/\b(yes|yeah|yep|sure|okay|ok|oo|opo|sige|options?|choices?|alternatives?)\b/.test(q) && !/\b(prices?|magkano|cost|package)\b/.test(q)) {
+      if (/^(?:more|tell me more|more details)[?!.\s]*$/.test(q) && state.stage === "details") {
+        return reply(language === "fil"
+          ? "Iyan ang buong published description sa ngayon. Puwede kong ipakita ang displayed price o related options; ang ibang treatment details ay iko-confirm ng clinic."
+          : "That's the full published description for now. I can show the displayed price or related options; the clinic can confirm any other treatment details.",
+        { contextId: validatedContext.id, stage: "clarify" });
+      }
+      if (/^(?:more|tell me more|more details)[?!.\s]*$/.test(q) && state.stage === "clarify") {
+        return treatmentInformation(language, validatedContext, "price", "website", categories);
+      }
+      const affirmative = /^(?:yes|yeah|yep|sure|okay|ok|oo|opo|sige)[?!.\s]*$/.test(q);
+      const optionsRequested = /\b(options?|choices?|alternatives?)\b/.test(q);
+      if (affirmative && state.stage && state.stage !== "overview") {
+        return reply(language === "fil"
+          ? "Gusto mo bang makita ang displayed price, ibang options, o may specific detail kang gustong linawin?"
+          : "Would you like the displayed price, related options, or a specific detail clarified?",
+        { contextId: validatedContext.id, stage: "clarify" });
+      }
+      if ((affirmative || optionsRequested) && !/\b(prices?|magkano|cost|package)\b/.test(q)) {
         const current = categories.flatMap((category) => category.groups.flatMap((group) => group.treatments))
           .find((treatment) => `treatment-${treatment.slug}` === validatedContext.id);
         const group = categories.flatMap((category) => category.groups).find((item) => item.treatments.some((treatment) => treatment.slug === current?.slug));
@@ -739,7 +791,7 @@ async function answerQuestionCore(message: string, state: AssistantContext): Pro
   }
   if (/^(?:both|all|pareho|lahat|show (?:me )?options?)[?!.\s]*$/.test(q)) {
     const listing = catalogPage(categories, language);
-    return listing ? reply(listing.text, { contextId: listing.contextId }) : reply(language === "fil" ? "Aling treatments ang gusto mong makita?" : "Which treatments would you like to see?");
+    return listing ? reply(listing.text, { contextId: listing.contextId, stage: "options" }) : reply(language === "fil" ? "Aling treatments ang gusto mong makita?" : "Which treatments would you like to see?");
   }
   if (/^(?:no|no thanks|hindi|huwag|wag)[!?.\s]*$/.test(q)) return reply(language === "fil" ? "Sige. Sabihin mo lang kung may iba kang gustong malaman." : "Of course. Let me know if you'd like to explore something else.");
   if (/^(?:next|more|show more|what else|tell me more)[?!.\s]*$/.test(q)) return reply(language === "fil" ? "Aling treatment o category ang gusto mong balikan?" : "Which treatment or category would you like to continue with?");
@@ -829,6 +881,14 @@ async function answerQuestionCore(message: string, state: AssistantContext): Pro
   let explicitlyNamedTreatments = namedScores
     .filter(({ score }) => score > 0 && ((comparingTreatments || namesMultipleOptions) ? score >= 5 : score >= highestNamedScore))
     .map(({ treatment }) => treatment);
+  const fullNameMatches = approvedTreatments.filter((treatment) => containsTreatmentPhrase(q, treatment.name));
+  if (fullNameMatches.length > 1) explicitlyNamedTreatments = fullNameMatches;
+  if (fullNameMatches.length === 1) {
+    const remainder = normalizeSearchText(q).replace(normalizeSearchText(fullNameMatches[0].name), "");
+    const mentionsAnotherTreatment = approvedTreatments.some((treatment) => treatment.slug !== fullNameMatches[0].slug
+      && buildTreatmentAliases(treatment).some((alias) => containsTreatmentPhrase(remainder, alias)));
+    if (!mentionsAnotherTreatment) explicitlyNamedTreatments = fullNameMatches;
+  }
   if (explicitlyNamedTreatments.length > 2) {
     for (const anchor of explicitlyNamedTreatments) {
       const purpose = normalizeSearchText(anchor.name).split(" ").slice(1).join(" ");
@@ -848,6 +908,14 @@ async function answerQuestionCore(message: string, state: AssistantContext): Pro
     .filter((entry): entry is Entry => Boolean(entry));
   const asksPromotion = asksPromotionOverview(q);
   if (!asksPromotion && explicitEntries.length === 1) {
+    const chosen = explicitlyNamedTreatments[0];
+    if (validTopic === explicitEntries[0].id && isStandaloneTreatmentName(q, chosen)) {
+      if (state.stage === "overview" || state.stage === "clarify") return treatmentInformation(language, explicitEntries[0], "details", "website", categories);
+      if (state.stage === "details") return treatmentInformation(language, explicitEntries[0], "price", "website", categories);
+      if (state.stage === "price") return reply(language === "fil"
+        ? `Naipakita ko na ang overview at displayed price ng **${chosen.name}**. Aling bahagi ang gusto mong linawin? Puwede ko ring ulitin ang details.`
+        : `We've covered **${chosen.name}** and its displayed price. Which part would you like me to clarify? I can also repeat the details.`, { contextId: explicitEntries[0].id, stage: "clarify" });
+    }
     return treatmentInformation(language, explicitEntries[0], q, "website", categories, isBookingIntent(q));
   }
   if (!asksPromotion && explicitEntries.length > 1) {
@@ -995,6 +1063,7 @@ async function answerQuestionCore(message: string, state: AssistantContext): Pro
 export async function answerQuestion(message: string, contextId?: string): Promise<AssistantReply> {
   const previous = readAssistantContext(contextId);
   const result = await answerQuestionCore(message, previous);
+  const { stage, ...publicResult } = result;
   const language = conversationLanguage(message, previous.language);
   const raw = result.contextId;
   const current = readAssistantContext(raw);
@@ -1002,8 +1071,8 @@ export async function answerQuestion(message: string, contextId?: string): Promi
   const selected = raw?.startsWith("treatment-") ? raw.slice(10) : undefined;
   const preservePair = previousOptions?.length && selected && previousOptions.includes(selected);
   const options = current.options ?? (preservePair ? previousOptions : undefined);
-  const nextContextId = writeAssistantContext({ language, topicId: raw, options, selected: preservePair ? selected : undefined, catalog: current.catalog });
-  const fallback = { ...result, contextId: nextContextId };
+  const nextContextId = writeAssistantContext({ language, topicId: raw, options, selected: preservePair ? selected : undefined, catalog: current.catalog, stage });
+  const fallback = { ...publicResult, contextId: nextContextId };
   // Generation is opt-in and limited to public treatment explanations. Safety,
   // prices, promotions, availability, and booking keep their server-owned replies.
   const q = normalizeAssistantText(message);
@@ -1015,7 +1084,7 @@ export async function answerQuestion(message: string, contextId?: string): Promi
     aiDisabled: process.env.ASSISTANT_DISABLE_AI === "true", hasCredentials: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_MODEL),
     hasPublicContext: requestedIds.length > 0, consult: result.consult, priority: classifyPriorityIntent(q) !== null,
     booking: isBookingIntent(q), promo: asksPromotionOverview(q), fallbackHasPrice: result.text.includes("₱"),
-    comparison, detailIntent: treatmentQuestionIntent(q) === "details" })) return fallback;
+    comparison, detailIntent: stage === "details" || treatmentQuestionIntent(q) === "details" })) return fallback;
   if (!requestedIds.length || requestedIds.length > 3 || (requestedIds.length > 1 && !comparison)) return fallback;
   let categories: TreatmentCategory[];
   try {
@@ -1025,7 +1094,7 @@ export async function answerQuestion(message: string, contextId?: string): Promi
   }
   const publicTreatments = categories.flatMap((category) => category.groups.flatMap((group) => group.treatments.map((treatment) => ({
     id: `treatment-${treatment.slug}`, name: treatment.name,
-    description: treatment.cardDescription || treatment.description,
+    description: treatment.description,
     href: `/treatments/${category.slug}/${group.slug}/${treatment.slug}`,
     treatment,
   }))));

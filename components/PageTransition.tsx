@@ -1,15 +1,40 @@
 "use client";
 
-import { ViewTransition, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import MotionObserver from "@/components/MotionObserver";
 
 export default function PageTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const admin = pathname.startsWith("/admin");
+  const shellRef = useRef<HTMLDivElement>(null);
+  const previousPathname = useRef(pathname);
+
+  useLayoutEffect(() => {
+    const changed = previousPathname.current !== pathname;
+    previousPathname.current = pathname;
+    if (!changed || admin || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const main = Array.from(shellRef.current?.querySelectorAll("main") ?? []).find(
+      (element) => element.getClientRects().length > 0,
+    );
+    if (!main) return;
+    main.classList.add("public-route-enter");
+    const clear = (event: AnimationEvent) => {
+      if (event.target === main) main.classList.remove("public-route-enter");
+    };
+    main.addEventListener("animationend", clear);
+    const timeout = window.setTimeout(() => main.classList.remove("public-route-enter"), 350);
+    return () => {
+      window.clearTimeout(timeout);
+      main.removeEventListener("animationend", clear);
+      main.classList.remove("public-route-enter");
+    };
+  }, [pathname, admin]);
 
   return (
     <div
+      ref={shellRef}
       className={
         admin
           ? "contents"
@@ -19,9 +44,7 @@ export default function PageTransition({ children }: { children: ReactNode }) {
       }
     >
       {!admin && <MotionObserver />}
-      <ViewTransition default={admin ? "admin-page" : "public-page"}>
-        {children}
-      </ViewTransition>
+      {children}
     </div>
   );
 }

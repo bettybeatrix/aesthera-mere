@@ -211,25 +211,18 @@ body > main {
   }
 }
 
-/* Keep the page shell visible while the route content changes. */
-::view-transition-old(.public-page),
-::view-transition-old(.admin-page) {
-  animation: 150ms ease-in both fade-out;
+/* Animate only the arriving public page content. The navigation and assistant stay still. */
+.public-route-enter {
+  animation: publicRouteEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-::view-transition-new(.public-page),
-::view-transition-new(.admin-page) {
-  animation: 200ms ease-out both fade-in;
+@keyframes publicRouteEnter {
+  from { opacity: 0.82; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-
-@keyframes fade-out { to { opacity: 0; } }
-@keyframes fade-in { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(.public-page),
-  ::view-transition-new(.public-page),
-  ::view-transition-old(.admin-page),
-  ::view-transition-new(.admin-page) {
+  .public-route-enter {
     animation: none;
   }
 }

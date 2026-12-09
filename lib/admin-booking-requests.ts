@@ -24,9 +24,19 @@ export function isBookingStatus(value: unknown): value is BookingStatus {
   return typeof value === "string" && BOOKING_STATUSES.some((status) => status === value);
 }
 
-export function parseStatusChange(value: unknown): BookingStatus | null {
+export function allowedNextStatuses(status: BookingStatus): BookingStatus[] {
+  if (status === "pending") return ["confirmed", "cancelled"];
+  if (status === "confirmed") return ["completed", "cancelled"];
+  return [];
+}
+
+export function parseStatusChange(value: unknown): { status: BookingStatus; expectedStatus: BookingStatus } | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const keys = Object.keys(value);
-  if (keys.length !== 1 || keys[0] !== "status") return null;
-  return isBookingStatus((value as { status?: unknown }).status) ? (value as { status: BookingStatus }).status : null;
+  const keys = Object.keys(value).sort();
+  if (keys.join(",") !== "expectedStatus,status") return null;
+  const update = value as { status?: unknown; expectedStatus?: unknown };
+  if (!isBookingStatus(update.status) || !isBookingStatus(update.expectedStatus)) return null;
+  return allowedNextStatuses(update.expectedStatus).includes(update.status)
+    ? { status: update.status, expectedStatus: update.expectedStatus }
+    : null;
 }

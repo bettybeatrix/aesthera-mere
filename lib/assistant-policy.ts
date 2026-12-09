@@ -127,5 +127,8 @@ export const isContextFollowUp = (q: string) => /\b(it|that|this|that one|this o
 export const isShortFollowUp = (question: string) => /^(?:both|all|pareho|lahat|next|next page|previous|prev|back|show more|what else|it|this|that|that one|this one|the other one|other one|yung isa|ung isa|ito|iyan|yan|yes|yeah|sure|oo|opo|sige|how much(?: is (?:it|that|this))?|magkano(?: (?:ito|iyan|yan|niyan))?|prices?|cost|details?|more|tell me more|compare (?:them|both)|what about (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|lunes|martes|miyerkules|huwebes|biyernes|sabado|linggo))[?!.\s]*$/.test(normalizeAssistantText(question));
 
 export function conversationLanguage(question: string, previous?: AssistantLanguage): AssistantLanguage {
-  return previous && isShortFollowUp(question) ? previous : languageFor(question);
+  const q = normalizeAssistantText(question);
+  const shortSelection = q.length <= 40 && q.split(" ").length <= 3
+    && !/\b(?:what|who|where|why|how|is|are|do|does|can|should|ano|anong|sino|saan|bakit|paano|may|meron|ako|kayo|niyo|gusto)\b/.test(q);
+  return previous && (isShortFollowUp(question) || shortSelection) ? previous : languageFor(question);
 }
