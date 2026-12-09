@@ -171,7 +171,7 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
           </h3>
 
           <div className="grid gap-4 md:grid-cols-2">
-            {Array.from({ length: Math.min(2, supportingTestimonials.length) }, (_, cardIndex) => (
+            {Array.from({ length: featuredTestimonials.length > 1 ? Math.min(2, supportingTestimonials.length) : supportingTestimonials.length }, (_, cardIndex) => (
               <article
                 key={cardIndex}
                 data-motion="card"
