@@ -77,7 +77,9 @@ export default function WebsiteAssistant() {
     window.addEventListener("aesthera:open-assistant", openFromWebsite);
     return () => window.removeEventListener("aesthera:open-assistant", openFromWebsite);
   }, []);
-  if (pathname.startsWith("/admin")) return null;
+  if (["/admin", "/marketing", "/superadmin"].some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  )) return null;
 
   async function send(text: string) {
     if (busy || !consent || !text.trim()) return;

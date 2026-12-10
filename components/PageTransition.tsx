@@ -6,7 +6,9 @@ import MotionObserver from "@/components/MotionObserver";
 
 export default function PageTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const admin = pathname.startsWith("/admin");
+  const admin = ["/admin", "/marketing", "/superadmin"].some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
   const shellRef = useRef<HTMLDivElement>(null);
   const previousPathname = useRef(pathname);
 

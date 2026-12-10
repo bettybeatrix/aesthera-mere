@@ -116,7 +116,7 @@ function SearchResults({
   );
 }
 
-export default function AdminHeaderTools() {
+export default function AdminHeaderTools({ showSearch = true, appointmentsHref = "/admin/appointments" }: { showSearch?: boolean; appointmentsHref?: string }) {
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   const [storageError, setStorageError] = useState("");
   const [query, setQuery] = useState("");
@@ -239,18 +239,18 @@ export default function AdminHeaderTools() {
 
   return (
     <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-      <div className="relative hidden w-full max-w-[360px] md:block">
+      {showSearch && <div className="relative hidden w-full max-w-[360px] md:block">
         {searchPanel()}
-      </div>
-      <button
+      </div>}
+      {showSearch && <button
         type="button"
         onClick={() => setMobileSearchOpen(true)}
         aria-label="Search appointments and patients"
         className="flex h-10 w-10 items-center justify-center rounded-full border border-[#2f4434]/10 bg-white/75 text-[#45584a] md:hidden"
       >
         <SearchIcon />
-      </button>
-      {mobileSearchOpen && (
+      </button>}
+      {showSearch && mobileSearchOpen && (
         <div className="fixed inset-0 z-[60] bg-[#172119]/45 p-4 pt-20 md:hidden" role="dialog" aria-modal="true" aria-label="Search appointments and patients">
           <button type="button" onClick={closeSearch} aria-label="Close search" className="absolute inset-0 z-0" />
           <div className="relative z-10">{searchPanel(true)}</div>
@@ -286,7 +286,7 @@ export default function AdminHeaderTools() {
                 <ul className="max-h-[min(60vh,420px)] divide-y divide-[#334b39]/8 overflow-y-auto">
                   {pendingAppointments.slice(0, 8).map((appointment) => (
                     <li key={appointment.id}>
-                      <Link href={`/admin/appointments#${encodeURIComponent(appointment.id)}`} onClick={() => setNotificationsOpen(false)} className="block px-4 py-3 hover:bg-[#f1f2ec]">
+                      <Link href={`${appointmentsHref}#${encodeURIComponent(appointment.id)}`} onClick={() => setNotificationsOpen(false)} className="block px-4 py-3 hover:bg-[#f1f2ec]">
                         <span className="block truncate font-montserrat text-[10px] font-semibold text-[#354239]">{appointment.client}</span>
                         <span className="mt-1 block truncate font-montserrat text-[9px] text-[#858c85]">{appointment.treatment || "Appointment"} · {formatAppointmentDate(appointment.date, appointment.time)}</span>
                       </Link>
@@ -297,7 +297,7 @@ export default function AdminHeaderTools() {
                 <p className="px-4 py-6 font-montserrat text-[10px] text-[#7a8079]">You’re all caught up.</p>
               )}
               {pendingAppointments.length > 8 && (
-                <Link href="/admin/appointments" onClick={() => setNotificationsOpen(false)} className="flex min-h-11 items-center justify-center border-t border-[#334b39]/8 font-montserrat text-[9px] font-bold uppercase tracking-[0.1em] text-[#526b56] hover:bg-[#f1f2ec]">View all appointments</Link>
+                <Link href={appointmentsHref} onClick={() => setNotificationsOpen(false)} className="flex min-h-11 items-center justify-center border-t border-[#334b39]/8 font-montserrat text-[9px] font-bold uppercase tracking-[0.1em] text-[#526b56] hover:bg-[#f1f2ec]">View all appointments</Link>
               )}
             </section>
           </>
