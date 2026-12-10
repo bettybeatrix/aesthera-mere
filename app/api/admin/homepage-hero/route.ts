@@ -37,8 +37,12 @@ export async function POST(request: Request) {
     if ((kind !== "desktop" && kind !== "mobile") || typeof index !== "number" || !Number.isInteger(index)) {
       return fail("Invalid image slot.", 400);
     }
-    if (change.action !== "replace" && change.action !== "move") return fail("Invalid homepage image change.", 400);
-    if (change.action === "replace" && typeof change.image !== "string") return fail("Choose an image first.", 400);
+    if (change.action !== "replace" && change.action !== "move" && change.action !== "add" && change.action !== "remove") {
+      return fail("Invalid homepage image change.", 400);
+    }
+    if ((change.action === "replace" || change.action === "add") && typeof change.image !== "string") {
+      return fail("Choose an image first.", 400);
+    }
     if (change.action === "move" && change.direction !== -1 && change.direction !== 1) return fail("Invalid slide order.", 400);
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -55,10 +59,12 @@ export async function POST(request: Request) {
       mobile: current.settings.mobile.map((slide) => ({ ...slide })),
     };
     const slides = settings[kind];
-    if (index < 0 || index >= slides.length) return fail("Invalid image slot.", 400);
+    if (change.action === "add" ? (index !== slides.length || slides.length >= 30) : (index < 0 || index >= slides.length)) {
+      return fail("Invalid image slot.", 400);
+    }
 
     let uploadedPath = "";
-    if (change.action === "replace") {
+    if (change.action === "replace" || change.action === "add") {
       const image = decodeImage(change.image as string);
       if (!image) return fail("Choose a JPG, PNG, or WebP image under 2 MB.", 400);
       uploadedPath = `${kind}/${crypto.randomUUID()}.${image.extension}`;
@@ -66,11 +72,16 @@ export async function POST(request: Request) {
         contentType: image.mime, upsert: false,
       });
       if (error) return fail("Unable to upload the homepage image.", 503);
-      slides[index].src = db.storage.from(bucket).getPublicUrl(uploadedPath).data.publicUrl;
-    } else {
+      const src = db.storage.from(bucket).getPublicUrl(uploadedPath).data.publicUrl;
+      if (change.action === "add") slides.push({ src, position: "center center" });
+      else slides[index].src = src;
+    } else if (change.action === "move") {
       const target = index + (change.direction as number);
       if (target < 0 || target >= slides.length) return fail("Invalid slide order.", 400);
       [slides[index], slides[target]] = [slides[target], slides[index]];
+    } else {
+      if (slides.length === 1) return fail("Keep at least one picture in the slideshow.", 400);
+      slides.splice(index, 1);
     }
 
     const { data: updated, error: updateError } = await db.from("homepage_hero")

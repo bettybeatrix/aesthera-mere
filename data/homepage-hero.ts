@@ -22,7 +22,7 @@ export function isHomepageHeroSettings(value: unknown): value is HomepageHeroSet
   const settings = value as Record<string, unknown>;
   return (["desktop", "mobile"] as const).every((kind) => {
     const slides = settings[kind];
-    return Array.isArray(slides) && slides.length === INITIAL_HOMEPAGE_HERO[kind].length &&
+    return Array.isArray(slides) && slides.length > 0 && slides.length <= 30 &&
       slides.every((slide) => slide && typeof slide === "object" &&
         typeof slide.src === "string" && slide.src.length > 0 &&
         typeof slide.position === "string" && slide.position.length > 0);

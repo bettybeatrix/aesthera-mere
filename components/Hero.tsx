@@ -78,7 +78,7 @@ export default function Hero({ settings }: { settings: HomepageHeroSettings }) {
           <div
             key={src}
             className={`absolute inset-0 transition-opacity duration-[1000ms] ease-in-out motion-reduce:transition-none ${
-              activeSlide === index ? "opacity-100" : "opacity-0"
+              activeSlide % slides.length === index ? "opacity-100" : "opacity-0"
             }`}
           >
             <Image
@@ -88,7 +88,7 @@ export default function Hero({ settings }: { settings: HomepageHeroSettings }) {
               priority={index === 0}
               quality={90}
               sizes="100vw"
-              className={`object-cover object-center ${activeSlide === index ? "hero-ken-burns-active" : ""}`}
+              className={`object-cover object-center ${activeSlide % slides.length === index ? "hero-ken-burns-active" : ""}`}
               style={{ objectPosition: position }}
               unoptimized={!src.startsWith("/")}
             />
@@ -105,7 +105,7 @@ export default function Hero({ settings }: { settings: HomepageHeroSettings }) {
           <div
             key={src}
             className={`absolute inset-0 transition-opacity duration-[1000ms] ease-in-out motion-reduce:transition-none ${
-              activeMobileSlide === index ? "opacity-100" : "opacity-0"
+              activeMobileSlide % mobileSlides.length === index ? "opacity-100" : "opacity-0"
             }`}
           >
             <Image
@@ -115,7 +115,7 @@ export default function Hero({ settings }: { settings: HomepageHeroSettings }) {
               priority={index === 0}
               quality={90}
               sizes="(max-width: 639px) 100vw, 1px"
-              className={`object-cover ${activeMobileSlide === index ? "hero-ken-burns-active" : ""}`}
+              className={`object-cover ${activeMobileSlide % mobileSlides.length === index ? "hero-ken-burns-active" : ""}`}
               style={{ objectPosition: position }}
               unoptimized={!src.startsWith("/")}
             />
