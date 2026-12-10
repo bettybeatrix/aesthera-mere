@@ -101,34 +101,6 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    function refresh() { void (async () => {
-      try {
-        const reportToday = manilaToday();
-        const result = await readAppointments(reportToday);
-        setAppointments(result.appointments);
-        setToday(reportToday);
-        setSkippedCount(result.skipped);
-        setStorageError("");
-      } catch (error) {
-        setAppointments([]);
-        setStorageError(error instanceof Error ? error.message : "Could not read saved booking data.");
-      } finally {
-        setHydrated(true);
-      }
-    })(); }
-
-    refresh();
-    window.addEventListener("storage", refresh);
-    window.addEventListener(APPOINTMENTS_CHANGE_EVENT, refresh);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.removeEventListener("storage", refresh);
-      window.removeEventListener(APPOINTMENTS_CHANGE_EVENT, refresh);
-      window.removeEventListener("focus", refresh);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(""), 3000);
     return () => window.clearTimeout(timer);
