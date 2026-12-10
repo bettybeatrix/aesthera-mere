@@ -232,4 +232,3 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
     </section>
   );
 }
- 
