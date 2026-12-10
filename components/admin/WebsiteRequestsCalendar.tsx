@@ -2,6 +2,8 @@
 
 import { createClient } from "@supabase/supabase-js";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { clinicWorkspaceHref } from "@/lib/admin-role-access";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AdminSelect from "@/components/admin/AdminSelect";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
@@ -67,6 +69,7 @@ function RequestCard({ request, selected, onSelect }: { request: WebsiteBookingR
 }
 
 export default function WebsiteRequestsCalendar() {
+  const appointmentsHref = clinicWorkspaceHref("/admin/appointments?source=requests", usePathname());
   const [cursor, setCursor] = useState(() => fromKey(today));
   const [view, setView] = useState<View>("week");
   const [status, setStatus] = useState<BookingStatus | "all">("confirmed");
@@ -204,7 +207,7 @@ export default function WebsiteRequestsCalendar() {
                 {selected ? <div className="mt-5 space-y-4">
                   <div className="rounded-[22px] bg-[#344b38] p-5 text-white"><p className="font-seasons text-2xl">{selected.first_name} {selected.last_name}</p><p className="mt-2 font-montserrat text-[9px] text-white/70">{statusLabel(selected.status)}</p><p className="mt-5 font-seasons text-xl">Requested {requestedTime(selected.preferred_time) ?? "time unavailable"}</p><p className="mt-1 font-montserrat text-[9px] text-white/70">{selected.preferred_date}</p></div>
                   <dl className="space-y-2 font-montserrat text-[10px] text-[#405047]"><div><dt className="text-[#7a8079]">Request ID</dt><dd className="break-all">{selected.id}</dd></div><div><dt className="text-[#7a8079]">Service</dt><dd>{selected.treatment || (selected.appointment_type === "consultation" ? "Consultation" : "Not specified")}</dd></div><div><dt className="text-[#7a8079]">Preferred doctor</dt><dd>{selected.preferred_doctor || "Not specified"}</dd></div><div><dt className="text-[#7a8079]">Status</dt><dd>{statusLabel(selected.status)}</dd></div></dl>
-                  <Link href="/admin/appointments?source=requests" className="flex min-h-11 items-center justify-center rounded-full bg-white/80 px-4 font-montserrat text-[9px] font-semibold text-[#3f5844]">Manage in Website requests</Link>
+                  <Link href={appointmentsHref} className="flex min-h-11 items-center justify-center rounded-full bg-white/80 px-4 font-montserrat text-[9px] font-semibold text-[#3f5844]">Manage in Website requests</Link>
                 </div> : <p className="mt-5 font-montserrat text-[10px] text-[#8a9089]">Select a request from the calendar.</p>}
               </aside>
             </div>

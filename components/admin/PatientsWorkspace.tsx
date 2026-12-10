@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, type SVGProps } from "react";
 import AdminSelect from "@/components/admin/AdminSelect";
+import { clinicWorkspaceHref } from "@/lib/admin-role-access";
 import { APPOINTMENTS_CHANGE_EVENT, linkPatientBookings, type PatientLinkedBooking } from "@/components/admin/patientLinks";
 import { listAppointmentRecords } from "@/lib/appointment-data";
 import { recordAdminAuditEntries } from "@/lib/admin-audit";
@@ -114,6 +116,7 @@ function patientsFromBookings(bookings: Booking[]): Patient[] {
 }
 
 export default function PatientsWorkspace() {
+  const appointmentsHref = clinicWorkspaceHref("/admin/appointments?status=Pending&scope=all#appointment-list", usePathname());
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All patients");
@@ -201,7 +204,7 @@ export default function PatientsWorkspace() {
             const className = `rounded-2xl border p-4 sm:p-5 ${index === 3 ? "border-[#b89a6d]/20 bg-[#eee4d3]" : "border-[#334b39]/10 bg-white/70"}`;
             const content = <><p className="font-seasons text-2xl text-[#334b38] sm:text-3xl">{value}</p><p className="mt-2 font-montserrat text-[9px] font-semibold sm:text-[10px]">{label}</p></>;
             return index === 3
-              ? <Link key={label} href="/admin/appointments?status=Pending&scope=all#appointment-list" className={`${className} transition-colors hover:bg-[#e8d9c0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#344b38]`} aria-label={`View ${value} pending appointments across all dates`}>{content}</Link>
+              ? <Link key={label} href={appointmentsHref} className={`${className} transition-colors hover:bg-[#e8d9c0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#344b38]`} aria-label={`View ${value} pending appointments across all dates`}>{content}</Link>
               : <article key={label} className={className}>{content}</article>;
           })}
         </section>
