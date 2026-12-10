@@ -4,17 +4,16 @@ import Image from "next/image";
 import { useMemo, useState, type FormEvent } from "react";
 import type { ManagedTreatment, ManagedTreatmentInput } from "@/types/managed-treatment";
 import { treatmentCategories } from "@/data/treatments";
-import { isRecord, isStringArray, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
 type Props = { initialTreatments: ManagedTreatment[] };
 
 const blank: ManagedTreatmentInput = {
   slug: "", name: "", cardDescription: "", description: "", collection: undefined, price: "", packagePrice: "",
-  priceNote: "", priceLabel: "Per session", image: "", imageAvailable: true,
+  priceNote: "", priceLabel: "Per session", image: "", imageAvailable: false,
   benefits: [], duration: "Confirmed during consultation",
   sessions: "Personalized after assessment", downtime: "Discussed before treatment",
   categorySlug: "skin-enhancements", categoryName: "Skin Enhancements",
-  groupSlug: "", groupName: "", isAvailable: true, sortOrder: 9999,
+  groupSlug: "premium-elite-facials", groupName: "Premium & Elite Facials", isAvailable: true, sortOrder: 9999,
 };
 
 const categories = treatmentCategories.map((category) => ({
@@ -22,32 +21,6 @@ const categories = treatmentCategories.map((category) => ({
   name: category.name,
   groups: category.groups.map((group) => ({ slug: group.slug, title: group.title })),
 }));
-const STORAGE_KEY = "aesthera-admin-treatments-v1";
-
-function isManagedTreatments(value: unknown): value is ManagedTreatment[] {
-  return Array.isArray(value) && value.every((item) =>
-    isRecord(item) &&
-    typeof item.id === "string" &&
-    typeof item.slug === "string" &&
-    typeof item.name === "string" &&
-    typeof item.description === "string" &&
-    typeof item.price === "string" &&
-    typeof item.priceLabel === "string" &&
-    typeof item.image === "string" &&
-    isStringArray(item.benefits) &&
-    typeof item.duration === "string" &&
-    typeof item.sessions === "string" &&
-    typeof item.downtime === "string" &&
-    typeof item.categorySlug === "string" &&
-    typeof item.categoryName === "string" &&
-    typeof item.groupSlug === "string" &&
-    typeof item.groupName === "string" &&
-    typeof item.isAvailable === "boolean" &&
-    typeof item.sortOrder === "number" &&
-    typeof item.createdAt === "string" &&
-    typeof item.updatedAt === "string",
-  );
-}
 
 function splitLines(value: string) {
   return value.split("\n").map((line) => line.trim()).filter(Boolean);
@@ -60,12 +33,9 @@ function Icon({ children }: { children: React.ReactNode }) {
 }
 
 export default function TreatmentsWorkspace({ initialTreatments }: Props) {
-  const [items, setItems, , storageError] = useAdminLocalStorage(
-    STORAGE_KEY,
-    initialTreatments,
-    "Treatment changes",
-    isManagedTreatments,
-  );
+  const [items, setItems] = useState(initialTreatments);
+  const [saving, setSaving] = useState(false);
+  const [storageError, setStorageError] = useState("");
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "available" | "unavailable">("all");
@@ -73,6 +43,7 @@ export default function TreatmentsWorkspace({ initialTreatments }: Props) {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ManagedTreatmentInput>(blank);
+  const [benefitsDraft, setBenefitsDraft] = useState("");
   const [imagePreview, setImagePreview] = useState("");
   const [notice, setNotice] = useState("");
   const [pendingDelete, setPendingDelete] = useState<ManagedTreatment | null>(null);
@@ -87,15 +58,15 @@ export default function TreatmentsWorkspace({ initialTreatments }: Props) {
   }, [items, query, categoryFilter, statusFilter]);
 
   function openNew() {
-    setEditingId(null); setForm(blank); setImagePreview(""); setNotice(""); setFormOpen(true);
+    setEditingId(null); setForm(blank); setBenefitsDraft(""); setImagePreview(""); setNotice(""); setFormOpen(true);
   }
   function closeForm() {
-    setFormOpen(false); setEditingId(null); setForm(blank); setImagePreview(""); setNotice("");
+    setFormOpen(false); setEditingId(null); setForm(blank); setBenefitsDraft(""); setImagePreview(""); setNotice("");
   }
   function edit(item: ManagedTreatment) {
     setEditingId(item.id);
-    const { id, createdAt, updatedAt, ...values } = item;
-    setForm(values);
+    setForm(Object.fromEntries(Object.entries(item).filter(([key]) => !["id", "createdAt", "updatedAt"].includes(key))) as ManagedTreatmentInput);
+    setBenefitsDraft(joinLines(item.benefits));
     setImagePreview(item.image);
     setNotice("");
     setFormOpen(true);
@@ -121,7 +92,8 @@ export default function TreatmentsWorkspace({ initialTreatments }: Props) {
   function handleImage(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) { setNotice("Please select a valid image file."); return; }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setNotice("Choose a JPG, PNG, or WebP image."); return; }
+    if (file.size > 5 * 1024 * 1024) { setNotice("Choose an image under 5 MB."); return; }
     const reader = new FileReader();
     reader.onload = () => {
       const value = typeof reader.result === "string" ? reader.result : "";
@@ -130,36 +102,51 @@ export default function TreatmentsWorkspace({ initialTreatments }: Props) {
     };
     reader.readAsDataURL(file);
   }
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form.name.trim() || !form.slug.trim() || !form.groupName.trim()) {
       setNotice("Treatment name, slug, and collection are required."); return;
     }
-    const now = new Date().toISOString();
-    if (editingId) {
-      setItems((current) => current.map((item) => item.id === editingId ? { ...item, ...form, updatedAt: now } : item));
-      setNotice("Treatment updated.");
-    } else {
-      setItems((current) => [...current, { ...form, id: `treatment-${Date.now()}`, createdAt: now, updatedAt: now }]);
-      setNotice("Treatment added.");
-    }
-    closeForm();
+    const id = editingId ?? `${form.categorySlug}-${form.groupSlug}-${form.slug}`;
+    const previous = items.find((item) => item.id === id);
+    if (!editingId && previous) { setNotice("A treatment with this slug already exists in this collection."); return; }
+    setSaving(true);
+    try {
+      const response = await fetch("/api/admin/treatments", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ treatment: { ...form, id, createdAt: previous?.createdAt ?? "", updatedAt: previous?.updatedAt ?? "" } }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Unable to save treatment.");
+      const saved = payload.treatment as ManagedTreatment;
+      setItems((current) => editingId ? current.map((item) => item.id === editingId ? saved : item) : [...current, saved]);
+      setStorageError("");
+      closeForm();
+      setNotice(editingId ? "Treatment updated on the website." : "Treatment added to the website.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to save treatment."); }
+    finally { setSaving(false); }
   }
-  function toggleAvailability(item: ManagedTreatment) {
-    setItems((current) => current.map((entry) =>
-      entry.id === item.id
-        ? { ...entry, isAvailable: !entry.isAvailable, updatedAt: new Date().toISOString() }
-        : entry,
-    ));
-    setNotice(`${item.name} marked ${item.isAvailable ? "unavailable" : "available"}.`);
+  async function toggleAvailability(item: ManagedTreatment) {
+    try {
+      const response = await fetch("/api/admin/treatments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ treatment: { ...item, isAvailable: !item.isAvailable } }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Unable to update availability.");
+      setItems((current) => current.map((entry) => entry.id === item.id ? payload.treatment as ManagedTreatment : entry));
+      setNotice(`${item.name} marked ${item.isAvailable ? "unavailable" : "available"} on the website.`);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to update availability."); }
   }
 
-  function confirmDelete() {
+  async function confirmDelete() {
     if (!pendingDelete) return;
-    setItems((current) => current.filter((item) => item.id !== pendingDelete.id));
-    if (editingId === pendingDelete.id) closeForm();
-    setPendingDelete(null);
-    setNotice("Treatment removed.");
+    try {
+      const response = await fetch("/api/admin/treatments", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: pendingDelete.id }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Unable to remove treatment.");
+      setItems((current) => current.filter((item) => item.id !== pendingDelete.id));
+      if (editingId === pendingDelete.id) closeForm();
+      setPendingDelete(null);
+      setNotice("Treatment removed from the website.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to remove treatment."); }
   }
 
   return (
@@ -232,12 +219,12 @@ export default function TreatmentsWorkspace({ initialTreatments }: Props) {
               <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Price label</span><select value={form.priceLabel} onChange={(event) => update("priceLabel", event.target.value as ManagedTreatmentInput["priceLabel"])} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs"><option>Per session</option><option>Starting price</option><option>Package</option><option>Price</option></select></label>
               <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Package price</span><input value={form.packagePrice ?? ""} onChange={(event) => update("packagePrice", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs" /></label>
               <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Price note</span><input value={form.priceNote ?? ""} onChange={(event) => update("priceNote", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs" /></label>
-              <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Benefits (one per line)</span><textarea rows={3} value={joinLines(form.benefits)} onChange={(event) => update("benefits", splitLines(event.target.value))} className="w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 py-3 font-montserrat text-xs leading-6" /></label>
+              <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Benefits (one per line)</span><textarea rows={3} value={benefitsDraft} onChange={(event) => { setBenefitsDraft(event.target.value); update("benefits", splitLines(event.target.value)); }} className="w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 py-3 font-montserrat text-xs leading-6" /></label>
               <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Duration</span><input value={form.duration} onChange={(event) => update("duration", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs" /></label>
               <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Sessions</span><input value={form.sessions} onChange={(event) => update("sessions", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs" /></label>
               <label className="block md:col-span-2"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Downtime / recovery</span><input value={form.downtime} onChange={(event) => update("downtime", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs" /></label>
-              <div className="md:col-span-2 rounded-2xl border border-dashed border-[#334b39]/20 bg-[#fffcf3] p-4"><p className="font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Treatment image</p>{imagePreview && <div className="relative mt-3 h-36 w-36 overflow-hidden rounded-xl"><Image src={imagePreview} alt="Treatment preview" fill sizes="144px" className="object-cover" unoptimized /></div>}<input type="file" accept="image/*" onChange={handleImage} className="mt-3 block w-full font-montserrat text-[10px] text-[#80755f] file:mr-3 file:rounded-full file:border-0 file:bg-[#4c5534] file:px-4 file:py-2 file:font-montserrat file:text-[9px] file:font-semibold file:text-white" /></div>
-              <div className="md:col-span-2 flex flex-wrap items-center justify-end gap-3 border-t border-[#334b39]/10 pt-4"><button type="submit" className="min-h-11 rounded-full bg-[#4c5534] px-6 font-montserrat text-[10px] font-semibold uppercase tracking-[0.1em] text-white">{editingId ? "Save changes" : "Add treatment"}</button></div>
+              <div className="md:col-span-2 rounded-2xl border border-dashed border-[#334b39]/20 bg-[#fffcf3] p-4"><p className="font-montserrat text-[9px] font-semibold uppercase text-[#80755f]">Treatment image</p>{imagePreview && <div className="relative mt-3 h-36 w-36 overflow-hidden rounded-xl"><Image src={imagePreview} alt="Treatment preview" fill sizes="144px" className="object-cover" unoptimized /></div>}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleImage} className="mt-3 block w-full font-montserrat text-[10px] text-[#80755f] file:mr-3 file:rounded-full file:border-0 file:bg-[#4c5534] file:px-4 file:py-2 file:font-montserrat file:text-[9px] file:font-semibold file:text-white" /></div>
+              <div className="md:col-span-2 flex flex-wrap items-center justify-end gap-3 border-t border-[#334b39]/10 pt-4"><button type="submit" disabled={saving} className="min-h-11 rounded-full bg-[#4c5534] px-6 font-montserrat text-[10px] font-semibold uppercase tracking-[0.1em] text-white disabled:opacity-50">{saving ? "Saving…" : editingId ? "Save changes" : "Add treatment"}</button></div>
             </form>
           </section>
           </div>
