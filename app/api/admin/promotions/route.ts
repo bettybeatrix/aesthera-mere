@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { revalidateTag } from "next/cache";
 import type { PromoCard } from "@/types/promo";
 import { isAdminEditorRequest } from "@/lib/admin-editor-origin";
 
@@ -81,6 +82,7 @@ export async function POST(request: Request) {
       const { error } = await db.from("promotions").insert({ id: promo.id, content: promo, sort_order: (last?.sort_order ?? 0) + 1 });
       if (error) return fail("Unable to save the promotion.", 503);
     }
+    revalidateTag("promotions", { expire: 0 });
     return Response.json({ promo }, { headers });
   } catch {
     return fail("Unable to save the promotion.", 503);
@@ -99,6 +101,7 @@ export async function DELETE(request: Request) {
       .eq("id", id).eq("is_published", true).select("id").maybeSingle();
     if (error) return fail("Unable to remove the promotion.", 503);
     if (!data) return fail("Promotion not found.", 404);
+    revalidateTag("promotions", { expire: 0 });
     return Response.json({ removed: id }, { headers });
   } catch {
     return fail("Unable to remove the promotion.", 503);
