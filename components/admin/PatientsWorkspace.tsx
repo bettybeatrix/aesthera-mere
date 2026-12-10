@@ -1,62 +1,28 @@
 "use client";
 
+import { createClient } from "@supabase/supabase-js";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type SVGProps } from "react";
+import { useCallback, useEffect, useMemo, useState, type SVGProps } from "react";
 import AdminSelect from "@/components/admin/AdminSelect";
+import PatientEditor from "@/components/admin/PatientEditor";
 import { APPOINTMENTS_CHANGE_EVENT, linkPatientBookings, type PatientLinkedBooking } from "@/components/admin/patientLinks";
 import { listAppointmentRecords } from "@/lib/appointment-data";
 import { recordAdminAuditEntries } from "@/lib/admin-audit";
-import type { PatientRecord, VisitRecord } from "@/types/clinic";
+import { PATIENT_STATUSES, type PatientInput, type PatientRecord } from "@/lib/patient-records";
 
 type IconProps = SVGProps<SVGSVGElement>;
-type Patient = PatientRecord;
-type Booking = PatientLinkedBooking & { date?: string; time?: string; treatment?: string; doctor?: string; source?: string; note?: string; status?: string };
-type Visit = VisitRecord;
-
-const initialPatients: Patient[] = [
-  { id: "PAT-1001", name: "Sofia Reyes", initials: "SR", phone: "+63 917 410 2381", email: "sofia.reyes@example.com", birthday: "June 14, 1994", firstVisit: "August 12, 2026", lastVisit: "November 23, 2026", visits: 5, status: "Active", source: "Instagram", treatment: "Oxy Radiance Facial", doctor: "Dr. Raine", notes: "Prefers afternoon appointments. Sensitive skin noted during consultation." },
-  { id: "PAT-1002", name: "Bianca Lim", initials: "BL", phone: "+63 917 882 1045", email: "bianca.lim@example.com", birthday: "February 3, 1990", firstVisit: "November 23, 2026", lastVisit: "November 23, 2026", visits: 1, status: "New", source: "Website", treatment: "Skin consultation", doctor: "Dr. Dan", notes: "First consultation. Interested in a long-term skin plan." },
-  { id: "PAT-1003", name: "Mika Santos", initials: "MS", phone: "+63 917 330 4720", email: "mika.santos@example.com", birthday: "September 22, 1996", firstVisit: "September 4, 2026", lastVisit: "November 23, 2026", visits: 3, status: "Active", source: "Referral", treatment: "Thera JuveLook", doctor: "Dr. Raine", notes: "Follow-up photos and consent are due at the next visit." },
-  { id: "PAT-1004", name: "Claire Yu", initials: "CY", phone: "+63 917 225 6098", email: "claire.yu@example.com", birthday: "December 8, 1988", firstVisit: "July 18, 2026", lastVisit: "November 23, 2026", visits: 4, status: "Active", source: "Facebook", treatment: "Ultraformer MPT", doctor: "Dr. Dan", notes: "Completed initial consultation and treatment consent." },
-  { id: "PAT-1005", name: "Andrea Cruz", initials: "AC", phone: "+63 917 551 9072", email: "andrea.cruz@example.com", birthday: "April 19, 1998", firstVisit: "October 11, 2026", lastVisit: "November 12, 2026", visits: 2, status: "Active", source: "Instagram", treatment: "Aqua Reset Facial", doctor: "Dr. Raine", notes: "Requested reminder one day before appointments." },
-  { id: "PAT-1006", name: "Lara Tan", initials: "LT", phone: "+63 917 143 8860", email: "lara.tan@example.com", birthday: "January 30, 1992", firstVisit: "March 2, 2026", lastVisit: "August 17, 2026", visits: 6, status: "Inactive", source: "Walk-in", treatment: "Botox", doctor: "Dr. Dan", notes: "No upcoming appointment. Last visit completed without concerns." },
-];
-
-const initialVisits: Record<string, Visit[]> = {
-  "PAT-1001": [
-    { date: "November 23, 2026", treatment: "Oxy Radiance Facial", doctor: "Dr. Raine" },
-    { date: "October 19, 2026", treatment: "Hydrating facial", doctor: "Dr. Raine" },
-    { date: "September 21, 2026", treatment: "Skin consultation", doctor: "Dr. Raine" },
-    { date: "August 31, 2026", treatment: "Aqua Reset Facial", doctor: "Dr. Raine" },
-    { date: "August 12, 2026", treatment: "Initial skin consultation", doctor: "Dr. Raine" },
-  ],
-  "PAT-1002": [{ date: "November 23, 2026", treatment: "Skin consultation", doctor: "Dr. Dan" }],
-  "PAT-1003": [
-    { date: "November 23, 2026", treatment: "Thera JuveLook", doctor: "Dr. Raine" },
-    { date: "October 7, 2026", treatment: "Treatment follow-up", doctor: "Dr. Raine" },
-    { date: "September 4, 2026", treatment: "Initial consultation", doctor: "Dr. Raine" },
-  ],
-  "PAT-1004": [
-    { date: "November 23, 2026", treatment: "Ultraformer MPT", doctor: "Dr. Dan" },
-    { date: "October 16, 2026", treatment: "Treatment follow-up", doctor: "Dr. Dan" },
-    { date: "August 27, 2026", treatment: "Skin consultation", doctor: "Dr. Dan" },
-    { date: "July 18, 2026", treatment: "Initial consultation", doctor: "Dr. Dan" },
-  ],
-  "PAT-1005": [
-    { date: "November 12, 2026", treatment: "Aqua Reset Facial", doctor: "Dr. Raine" },
-    { date: "October 11, 2026", treatment: "Initial skin consultation", doctor: "Dr. Raine" },
-  ],
-  "PAT-1006": [
-    { date: "August 17, 2026", treatment: "Botox follow-up", doctor: "Dr. Dan" },
-    { date: "July 20, 2026", treatment: "Botox", doctor: "Dr. Dan" },
-    { date: "June 15, 2026", treatment: "Treatment consultation", doctor: "Dr. Dan" },
-    { date: "May 11, 2026", treatment: "Skin consultation", doctor: "Dr. Dan" },
-    { date: "April 6, 2026", treatment: "Botox", doctor: "Dr. Dan" },
-    { date: "March 2, 2026", treatment: "Initial consultation", doctor: "Dr. Dan" },
-  ],
+type Booking = PatientLinkedBooking & {
+  date?: string;
+  time?: string;
+  treatment?: string;
+  doctor?: string;
+  source?: string;
+  note?: string;
+  status?: string;
 };
+type LoadState = "loading" | "locked" | "ready" | "error";
 
-const statusClass: Record<Patient["status"], string> = {
+const statusClass: Record<PatientRecord["status"], string> = {
   Active: "bg-[#e7efe5] text-[#4d6e54]",
   New: "bg-[#f3eadb] text-[#85683d]",
   Inactive: "bg-[#eceae6] text-[#77766f]",
@@ -66,103 +32,147 @@ function Icon({ children, ...props }: IconProps) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" {...props}>{children}</svg>;
 }
 
-function bookingDate(value?: string) {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "Not provided";
-  return new Date(`${value}T00:00:00+08:00`).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric" });
+function authClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  return url && key ? createClient(url, key) : null;
 }
 
-function patientsFromBookings(bookings: Booking[]): Patient[] {
-  const byId = new Map(initialPatients.map((patient) => [patient.id, { ...patient }]));
-  const ordered = [...bookings].sort((a, b) => `${a.date ?? ""} ${a.time ?? ""}`.localeCompare(`${b.date ?? ""} ${b.time ?? ""}`));
-  for (const booking of ordered) {
-    if (!booking.patientId || !booking.client) continue;
-    const current = byId.get(booking.patientId);
-    if (current) {
-      byId.set(booking.patientId, {
-        ...current,
-        phone: booking.phone || current.phone,
-        email: booking.email || current.email,
-        source: booking.source || current.source,
-        treatment: booking.treatment || current.treatment,
-        doctor: booking.doctor || current.doctor,
-        notes: booking.note || current.notes,
-        visits: current.visits + (booking.status === "Completed" ? 1 : 0),
-        status: booking.status === "Completed" ? "Active" : current.status,
-        firstVisit: booking.status === "Completed" && current.visits === 0 ? bookingDate(booking.date) : current.firstVisit,
-        lastVisit: booking.status === "Completed" && booking.date ? bookingDate(booking.date) : current.lastVisit,
-      });
-      continue;
-    }
-    byId.set(booking.patientId, {
-      id: booking.patientId,
-      name: booking.client,
-      initials: booking.client.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join(""),
-      phone: booking.phone || "Not provided",
-      email: booking.email || "Not provided",
-      birthday: "Not provided",
-      firstVisit: booking.status === "Completed" ? bookingDate(booking.date) : "No visits yet",
-      lastVisit: booking.status === "Completed" ? bookingDate(booking.date) : "No visits yet",
-      visits: booking.status === "Completed" ? 1 : 0,
-      status: booking.status === "Completed" ? "Active" : "New",
-      source: booking.source || "Not provided",
-      treatment: booking.treatment || "Not provided",
-      doctor: booking.doctor || "Not provided",
-      notes: booking.note || "No clinic note added.",
-    });
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "PA";
+}
+
+function dateLabel(value?: string | null) {
+  if (!value) return "Not provided";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(`${value}T00:00:00+08:00`).toLocaleDateString("en-PH", { month: "long", day: "numeric", year: "numeric" });
   }
-  return [...byId.values()];
+  return value;
+}
+
+function isBooking(value: unknown): value is Booking {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const booking = value as Record<string, unknown>;
+  return typeof booking.id === "string" && typeof booking.client === "string" &&
+    ["patientId", "date", "time", "treatment", "doctor", "source", "note", "status", "phone", "email"].every(
+      (field) => booking[field] === undefined || typeof booking[field] === "string",
+    );
 }
 
 export default function PatientsWorkspace() {
+  const [patients, setPatients] = useState<PatientRecord[]>([]);
+  const [links, setLinks] = useState<Array<{ appointmentId: string; patientId: string }>>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [state, setState] = useState<LoadState>("loading");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All patients");
-  const [selectedId, setSelectedId] = useState(initialPatients[0].id);
-  const [tab, setTab] = useState<"overview" | "history" | "documents">("overview");
-  const [auditWarning, setAuditWarning] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [tab, setTab] = useState<"overview" | "history">("overview");
+  const [editor, setEditor] = useState<"new" | string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const load = useCallback(async () => {
+    setState("loading");
+    setMessage("");
+    try {
+      const client = authClient();
+      if (!client) throw new Error("Supabase settings are missing.");
+      const { data: { session } } = await client.auth.getSession();
+      if (!session?.access_token) {
+        setPatients([]);
+        setLinks([]);
+        setState("locked");
+        return;
+      }
+      const response = await fetch("/api/admin/patients", {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        cache: "no-store",
+      });
+      if (response.status === 401) {
+        setPatients([]);
+        setLinks([]);
+        setState("locked");
+        return;
+      }
+      if (!response.ok) throw new Error("Could not load patient records.");
+      const result = await response.json() as {
+        patients: PatientRecord[];
+        links: Array<{ appointmentId: string; patientId: string }>;
+      };
+      if (!Array.isArray(result.patients) || !Array.isArray(result.links)) throw new Error("Invalid patient response.");
+      setPatients(result.patients);
+      setLinks(result.links);
+      setSelectedId((current) => result.patients.some((patient) => patient.id === current) ? current : result.patients[0]?.id ?? "");
+      setState("ready");
+    } catch (error) {
+      setState("error");
+      setMessage(error instanceof Error && error.message === "Supabase settings are missing."
+        ? error.message : "Could not load patient records. Please try again.");
+    }
+  }, []);
+
   useEffect(() => {
-    const load = () => { void (async () => {
+    queueMicrotask(() => { void load(); });
+  }, [load]);
+
+  useEffect(() => {
+    const refreshAppointments = () => { void (async () => {
       try {
         const records = await listAppointmentRecords();
-        if (records) setBookings(linkPatientBookings(records.filter((item): item is Booking =>
-          typeof item === "object" && item !== null && "id" in item && "client" in item &&
-          typeof item.id === "string" && typeof item.client === "string"
-        )));
-      } catch { setBookings([]); }
+        setBookings(records ? linkPatientBookings(records.filter(isBooking)) : []);
+      } catch {
+        setBookings([]);
+      }
     })(); };
-    queueMicrotask(load);
+    refreshAppointments();
+    window.addEventListener("storage", refreshAppointments);
+    window.addEventListener(APPOINTMENTS_CHANGE_EVENT, refreshAppointments);
+    return () => {
+      window.removeEventListener("storage", refreshAppointments);
+      window.removeEventListener(APPOINTMENTS_CHANGE_EVENT, refreshAppointments);
+    };
+  }, []);
+
+  useEffect(() => {
     const selectFromHash = () => {
       const id = decodeURIComponent(window.location.hash.slice(1));
-      if (!id.startsWith("PAT-")) return;
-      setSelectedId(id);
-      try {
-        recordAdminAuditEntries([{
-          action: "Viewed patient record",
-          category: "Patient records",
-          recordId: id,
-          summary: "Opened a patient record from an appointment link.",
-        }]);
-        setAuditWarning("");
-      } catch (error) {
-        setAuditWarning(error instanceof Error ? error.message : "The patient view could not be recorded in the audit log.");
-      }
+      if (id.startsWith("PAT-")) setSelectedId(id);
     };
-    queueMicrotask(selectFromHash);
-    window.addEventListener("storage", load);
-    window.addEventListener(APPOINTMENTS_CHANGE_EVENT, load);
+    selectFromHash();
     window.addEventListener("hashchange", selectFromHash);
-    return () => { window.removeEventListener("storage", load); window.removeEventListener(APPOINTMENTS_CHANGE_EVENT, load); window.removeEventListener("hashchange", selectFromHash); };
+    return () => window.removeEventListener("hashchange", selectFromHash);
   }, []);
-  const patients = useMemo(() => patientsFromBookings(bookings), [bookings]);
+
+  const linkedBookings = useMemo(() => {
+    const byAppointment = new Map(links.map((link) => [link.appointmentId, link.patientId]));
+    return bookings.map((booking) => ({ ...booking, patientId: byAppointment.get(booking.id) ?? booking.patientId }));
+  }, [bookings, links]);
+
   const visible = useMemo(() => {
-    const search = query.trim().toLowerCase();
+    const term = query.trim().toLowerCase();
     return patients.filter((patient) =>
-      (!search || [patient.name, patient.phone, patient.email, patient.id].some((value) => value.toLowerCase().includes(search))) &&
-      (status === "All patients" || patient.status === status),
+      (status === "All patients" || patient.status === status) &&
+      (!term || [patient.id, patient.name, patient.phone, patient.email].some((value) => value.toLowerCase().includes(term))),
     );
   }, [patients, query, status]);
+
   const selected = visible.find((patient) => patient.id === selectedId) ?? visible[0] ?? null;
-  function viewPatient(patient: Patient) {
+  const selectedBookings = selected
+    ? linkedBookings.filter((booking) => booking.patientId === selected.id).sort((a, b) => `${b.date ?? ""} ${b.time ?? ""}`.localeCompare(`${a.date ?? ""} ${a.time ?? ""}`))
+    : [];
+  const completedBookings = selectedBookings.filter((booking) => booking.status === "Completed");
+  const scheduledBookings = selectedBookings.filter((booking) => booking.status !== "Completed" && booking.status !== "Cancelled");
+  const firstVisit = completedBookings.at(-1)?.date;
+  const lastVisit = completedBookings[0]?.date;
+  const editingPatient = editor && editor !== "new" ? patients.find((patient) => patient.id === editor) ?? null : null;
+  const editingAppointmentIds = editingPatient
+    ? links.filter((link) => link.patientId === editingPatient.id).map((link) => link.appointmentId)
+    : [];
+
+  function viewPatient(patient: PatientRecord) {
+    setSelectedId(patient.id);
+    setTab("overview");
     try {
       recordAdminAuditEntries([{
         action: "Viewed patient record",
@@ -170,80 +180,114 @@ export default function PatientsWorkspace() {
         recordId: patient.id,
         summary: `Opened ${patient.name}’s patient record.`,
       }]);
-      setAuditWarning("");
     } catch (error) {
-      setAuditWarning(error instanceof Error ? error.message : "The patient view could not be recorded in the audit log.");
+      setMessage(error instanceof Error ? error.message : "The patient view could not be recorded.");
     }
   }
-  const selectedBookings = selected ? bookings.filter((booking) => booking.patientId === selected.id).sort((a, b) => `${b.date ?? ""} ${b.time ?? ""}`.localeCompare(`${a.date ?? ""} ${a.time ?? ""}`)) : [];
-  const selectedVisits: Visit[] = selected ? [
-    ...(initialVisits[selected.id] ?? []),
-    ...selectedBookings.filter((booking) => booking.status === "Completed").map((booking) => ({ date: bookingDate(booking.date), treatment: booking.treatment || "Treatment", doctor: booking.doctor || "Not assigned", bookingId: booking.id })),
-  ].sort((a, b) => Date.parse(b.date) - Date.parse(a.date)) : [];
-  const scheduledBookings = selectedBookings.filter((booking) => booking.status !== "Completed" && booking.status !== "Cancelled");
-  const monthParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit" }).formatToParts(new Date());
-  const thisMonth = `${monthParts.find((part) => part.type === "year")?.value}-${monthParts.find((part) => part.type === "month")?.value}`;
-  const patientsThisMonth = new Set(bookings.filter((booking) => booking.date?.startsWith(thisMonth)).map((booking) => booking.patientId)).size;
+
+  async function savePatient(input: PatientInput) {
+    if (saving) return;
+    setSaving(true);
+    setMessage("");
+    try {
+      const client = authClient();
+      const { data: { session } } = client ? await client.auth.getSession() : { data: { session: null } };
+      if (!session?.access_token) {
+        setState("locked");
+        return;
+      }
+      const response = await fetch("/api/admin/patients", {
+        method: editingPatient ? "PATCH" : "POST",
+        headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(editingPatient ? { id: editingPatient.id, patient: input } : input),
+      });
+      if (!response.ok) {
+        const result = await response.json() as { error?: string };
+        throw new Error(result.error || "Patient could not be saved.");
+      }
+      const result = await response.json() as { patient: PatientRecord };
+      const nextPatients = editingPatient
+        ? patients.map((patient) => patient.id === result.patient.id ? result.patient : patient)
+        : [...patients, result.patient];
+      setPatients(nextPatients);
+      setLinks((current) => [
+        ...current.filter((link) => link.patientId !== result.patient.id),
+        ...input.appointmentIds.map((appointmentId) => ({ appointmentId, patientId: result.patient.id })),
+      ]);
+      setSelectedId(result.patient.id);
+      setEditor(null);
+      setMessage(`${result.patient.name} was ${editingPatient ? "updated" : "added"}.`);
+      recordAdminAuditEntries([{
+        action: editingPatient ? "Updated patient record" : "Created patient record",
+        category: "Patient records",
+        recordId: result.patient.id,
+        summary: `${editingPatient ? "Updated" : "Created"} ${result.patient.name}’s patient record.`,
+      }]);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Patient could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (state === "loading") return <main className="p-8 font-montserrat text-sm text-[#667068]">Loading patient records…</main>;
+  if (state === "locked") return <main className="p-8"><section className="rounded-2xl border border-[#80755F]/20 bg-[#F7F2E8] p-6"><h1 className="font-seasons text-3xl text-[#304534]">Secure patient access is needed</h1><p className="mt-2 font-montserrat text-xs leading-6 text-[#667068]">Patient records require an approved Supabase Auth session.</p></section></main>;
+  if (state === "error") return <main className="p-8"><p role="alert" className="rounded-2xl border border-[#9a4d42]/20 bg-[#f7e9e5] p-6 font-montserrat text-xs text-[#8d4a40]">{message}</p></main>;
 
   return (
     <main className="px-5 pb-16 pt-7 sm:px-8 lg:px-10 lg:pt-10">
       <div className="mx-auto max-w-[1460px]">
         <header className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
-          <div>
-            <div className="flex items-center gap-2"><p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a8079]">Clinic records</p></div>
-            <h1 className="font-seasons mt-3 text-[clamp(2.4rem,4vw,3.7rem)] leading-none text-[#2e4433]">Patients</h1>
-          </div>
+          <div><p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a8079]">Clinic records</p><h1 className="font-seasons mt-3 text-[clamp(2.4rem,4vw,3.7rem)] leading-none text-[#2e4433]">Patients</h1></div>
+          <button type="button" onClick={() => setEditor("new")} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full bg-[#344c38] px-5 font-montserrat text-[10px] font-semibold uppercase tracking-[0.12em] text-white"><Icon className="h-4 w-4"><path d="M12 5v14M5 12h14" /></Icon>Add patient</button>
         </header>
-        {auditWarning && <p role="alert" className="mt-4 rounded-xl border border-[#9a4d42]/20 bg-[#f7e9e5] px-4 py-3 font-montserrat text-[10px] text-[#8d4a40]">{auditWarning}</p>}
+        {message && <p role="status" className="mt-4 rounded-xl border border-[#334b39]/10 bg-white/75 px-4 py-3 font-montserrat text-[10px] text-[#526557]">{message}</p>}
 
         <section aria-label="Patient summary" className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[[patientsThisMonth, "Patients this month"], [patients.length, "Patient records"], [patients.filter((patient) => patient.status === "Active").length, "Active patients"], [bookings.filter((booking) => booking.status === "Pending").length, "Pending appointments"]].map(([value, label], index) => {
-            const className = `rounded-2xl border p-4 sm:p-5 ${index === 3 ? "border-[#b89a6d]/20 bg-[#eee4d3]" : "border-[#334b39]/10 bg-white/70"}`;
-            const content = <><p className="font-seasons text-2xl text-[#334b38] sm:text-3xl">{value}</p><p className="mt-2 font-montserrat text-[9px] font-semibold sm:text-[10px]">{label}</p></>;
-            return index === 3
-              ? <Link key={label} href="/admin/appointments?status=Pending&scope=all#appointment-list" className={`${className} transition-colors hover:bg-[#e8d9c0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#344b38]`} aria-label={`View ${value} pending appointments across all dates`}>{content}</Link>
-              : <article key={label} className={className}>{content}</article>;
-          })}
+          {[[patients.length, "Patient records"], [patients.filter((patient) => patient.status === "Active").length, "Active patients"], [completedBookings.length, "Completed visits"], [selectedBookings.filter((booking) => booking.status === "Pending").length, "Pending appointments"]].map(([value, label], index) =>
+            <article key={label} className={`rounded-2xl border p-4 sm:p-5 ${index === 3 ? "border-[#b89a6d]/20 bg-[#eee4d3]" : "border-[#334b39]/10 bg-white/70"}`}><p className="font-seasons text-2xl text-[#334b38] sm:text-3xl">{value}</p><p className="mt-2 font-montserrat text-[9px] font-semibold sm:text-[10px]">{label}</p></article>,
+          )}
         </section>
 
         <section className="mt-5 overflow-hidden rounded-[24px] border border-[#334b39]/10 bg-white/75">
           <div className="grid min-h-[680px] xl:grid-cols-[minmax(0,1fr)_390px]">
             <div className="min-w-0 xl:border-r xl:border-[#334b39]/10">
               <div className="grid gap-3 border-b border-[#334b39]/10 p-4 sm:grid-cols-[minmax(220px,1fr)_180px] sm:p-5">
-                <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3"><span className="sr-only">Search patients</span><Icon className="h-4 w-4 text-[#778078]"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></Icon><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, phone, or email…" className="w-full bg-transparent font-montserrat text-[10px] outline-none" /></label>
-                <AdminSelect label="Filter patient status" value={status} onChange={setStatus} filterIcon options={[{ value: "All patients", label: "All patients" }, { value: "Active", label: "Active" }, { value: "New", label: "New" }, { value: "Inactive", label: "Inactive" }]} />
+                <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3"><span className="sr-only">Search patients</span><Icon className="h-4 w-4 text-[#778078]"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></Icon><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, phone, email, or ID…" className="w-full bg-transparent font-montserrat text-[10px] outline-none" /></label>
+                <AdminSelect label="Filter patient status" value={status} onChange={setStatus} filterIcon options={[{ value: "All patients", label: "All patients" }, ...PATIENT_STATUSES.map((item) => ({ value: item, label: item }))]} />
               </div>
               <div className="hidden grid-cols-[1.3fr_1fr_1fr_90px] border-b border-[#334b39]/8 bg-[#faf9f5] px-5 py-3 font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#8c918c] md:grid"><span>Patient</span><span>Latest appointment</span><span>Last visit</span><span>Status</span></div>
               <div className="divide-y divide-[#334b39]/7">
-                {visible.map((patient) => <button key={patient.id} type="button" onClick={() => { viewPatient(patient); setSelectedId(patient.id); setTab("overview"); }} className={`grid w-full gap-3 px-4 py-4 text-left transition-colors sm:px-5 md:grid-cols-[1.3fr_1fr_1fr_90px] md:items-center ${selected?.id === patient.id ? "bg-[#eef2eb]" : "hover:bg-[#faf9f5]"}`}><span className="flex min-w-0 items-center gap-3"><i className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e3e9df] font-montserrat text-[9px] font-bold not-italic text-[#526b56]">{patient.initials}</i><span className="min-w-0"><b className="block truncate font-montserrat text-[10px] text-[#39473d]">{patient.name}</b><small className="mt-1 block font-montserrat text-[8px] text-[#92978f]">{patient.id} · {patient.visits} {patient.visits === 1 ? "visit" : "visits"}</small></span></span><span className="font-montserrat text-[9px] text-[#59625b]">{patient.treatment}<small className="mt-1 block text-[8px] text-[#92978f]">{patient.doctor}</small></span><span className="font-montserrat text-[9px] text-[#59625b]">{patient.lastVisit}</span><span><i className={`rounded-full px-2.5 py-1.5 font-montserrat text-[8px] font-bold uppercase not-italic ${statusClass[patient.status]}`}>{patient.status}</i></span></button>)}
+                {visible.map((patient) => {
+                  const patientBookings = linkedBookings.filter((booking) => booking.patientId === patient.id);
+                  const patientLatest = patientBookings.sort((a, b) => `${b.date ?? ""} ${b.time ?? ""}`.localeCompare(`${a.date ?? ""} ${a.time ?? ""}`))[0];
+                  const patientVisit = patientBookings.filter((booking) => booking.status === "Completed")[0];
+                  return <button key={patient.id} type="button" onClick={() => viewPatient(patient)} className={`grid w-full gap-3 px-4 py-4 text-left transition-colors sm:px-5 md:grid-cols-[1.3fr_1fr_1fr_90px] md:items-center ${selected?.id === patient.id ? "bg-[#eef2eb]" : "hover:bg-[#faf9f5]"}`}><span className="flex min-w-0 items-center gap-3"><i className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e3e9df] font-montserrat text-[9px] font-bold not-italic text-[#526b56]">{initials(patient.name)}</i><span className="min-w-0"><b className="block truncate font-montserrat text-[10px] text-[#39473d]">{patient.name}</b><small className="mt-1 block font-montserrat text-[8px] text-[#92978f]">{patient.id} · {patientBookings.length} linked</small></span></span><span className="font-montserrat text-[9px] text-[#59625b]">{patientLatest?.treatment || "No appointments"}<small className="mt-1 block text-[8px] text-[#92978f]">{patientLatest?.doctor || "Not assigned"}</small></span><span className="font-montserrat text-[9px] text-[#59625b]">{dateLabel(patientVisit?.date)}</span><span><i className={`rounded-full px-2.5 py-1.5 font-montserrat text-[8px] font-bold uppercase not-italic ${statusClass[patient.status]}`}>{patient.status}</i></span></button>;
+                })}
                 {!visible.length && <div className="grid min-h-[360px] place-items-center text-center"><div><p className="font-seasons text-2xl">No patients found</p><p className="mt-2 font-montserrat text-[10px] text-[#8a9089]">Try another search or status.</p></div></div>}
               </div>
             </div>
 
             <aside className="bg-[#f8f6f0] p-5 sm:p-6">
-              {selected ? <><div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#344b38] font-seasons text-lg text-white">{selected.initials}</span><span><h2 className="font-seasons text-2xl text-[#2e4433]">{selected.name}</h2><small className="font-montserrat text-[8px] text-[#8b918b]">{selected.id}</small></span></div><span className={`rounded-full px-2.5 py-1.5 font-montserrat text-[8px] font-bold uppercase ${statusClass[selected.status]}`}>{selected.status}</span></div>
-                <div className="mt-6 flex rounded-full bg-[#e9ebe5] p-1">{(["overview", "history", "documents"] as const).map((name) => <button key={name} type="button" onClick={() => setTab(name)} className={`min-h-9 flex-1 rounded-full px-2 font-montserrat text-[8px] font-bold uppercase tracking-[0.08em] transition-all ${tab === name ? "bg-white text-[#405b45] shadow-sm" : "text-[#8b918b] hover:text-[#526557]"}`}>{name}</button>)}</div>
-                {tab === "overview" && <div className="mt-5"><dl className="grid gap-2 sm:grid-cols-2">{[["Phone", selected.phone], ["Email", selected.email], ["Birthday", selected.birthday], ["Source", selected.source], ["First visit", selected.firstVisit]].map(([label, value], index) => <div key={label} className={`rounded-2xl bg-white/75 p-4 ${index === 4 ? "sm:col-span-2" : ""}`}><dt className="font-montserrat text-[7px] font-semibold uppercase tracking-[0.1em] text-[#9a9f99]">{label}</dt><dd className="mt-2 break-words font-montserrat text-[9px] font-semibold leading-4 text-[#405047]">{value}</dd></div>)}</dl><div className="mt-3 rounded-2xl bg-[#e7e5dc] p-4"><p className="font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#7f817b]">Clinic note</p><p className="mt-2 font-montserrat text-[9px] leading-5 text-[#59625b]">{selected.notes}</p></div></div>}
+              {selected ? <>
+                <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#344b38] font-seasons text-lg text-white">{initials(selected.name)}</span><span><h2 className="font-seasons text-2xl text-[#2e4433]">{selected.name}</h2><small className="font-montserrat text-[8px] text-[#8b918b]">{selected.id}</small></span></div><span className={`rounded-full px-2.5 py-1.5 font-montserrat text-[8px] font-bold uppercase ${statusClass[selected.status]}`}>{selected.status}</span></div>
+                <div className="mt-5 flex gap-2"><button type="button" onClick={() => setEditor(selected.id)} className="min-h-10 flex-1 rounded-full border border-[#344c38]/20 font-montserrat text-[8px] font-bold uppercase tracking-[0.1em]">Edit patient</button><Link href={`/admin/appointments#${encodeURIComponent(selectedBookings[0]?.id ?? "")}`} className="min-h-10 flex-1 rounded-full bg-[#344c38] px-3 py-3 text-center font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-white">View appointments</Link></div>
+                <div className="mt-5 flex rounded-full bg-[#e9ebe5] p-1">{(["overview", "history"] as const).map((name) => <button key={name} type="button" onClick={() => setTab(name)} className={`min-h-9 flex-1 rounded-full px-2 font-montserrat text-[8px] font-bold uppercase tracking-[0.08em] ${tab === name ? "bg-white text-[#405b45] shadow-sm" : "text-[#8b918b]"}`}>{name}</button>)}</div>
+                {tab === "overview" && <div className="mt-5"><dl className="grid gap-2 sm:grid-cols-2">{[["Phone", selected.phone || "Not provided"], ["Email", selected.email || "Not provided"], ["Birthday", dateLabel(selected.birthday)], ["Source", selected.source || "Not provided"], ["First visit", dateLabel(firstVisit)], ["Last visit", dateLabel(lastVisit)]].map(([label, value]) => <div key={label} className="rounded-2xl bg-white/75 p-4"><dt className="font-montserrat text-[7px] font-semibold uppercase tracking-[0.1em] text-[#9a9f99]">{label}</dt><dd className="mt-2 break-words font-montserrat text-[9px] font-semibold leading-4 text-[#405047]">{value}</dd></div>)}</dl><div className="mt-3 rounded-2xl bg-[#e7e5dc] p-4"><p className="font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#7f817b]">Clinic note</p><p className="mt-2 whitespace-pre-wrap font-montserrat text-[9px] leading-5 text-[#59625b]">{selected.notes || "No clinic note added."}</p></div></div>}
                 {tab === "history" && <div className="mt-5 space-y-5">
-                  <section><h3 className="font-montserrat text-[9px] font-bold uppercase tracking-[0.12em] text-[#667068]">Visit history · {selectedVisits.length}</h3><div className="mt-3 space-y-3">{selectedVisits.length ? selectedVisits.map((visit, index) => <History key={visit.bookingId ?? `${visit.date}-${index}`} date={visit.date} title={visit.treatment} detail={`${visit.doctor}${visit.bookingId ? ` · ${visit.bookingId}` : ""}`} />) : <p className="font-montserrat text-[9px] text-[#8a9089]">No completed visits yet.</p>}</div></section>
-                  {scheduledBookings.length > 0 && <section><h3 className="font-montserrat text-[9px] font-bold uppercase tracking-[0.12em] text-[#667068]">Scheduled bookings · {scheduledBookings.length}</h3><div className="mt-3 space-y-3">{scheduledBookings.map((booking) => <History key={booking.id} date={bookingDate(booking.date)} title={booking.treatment || "Appointment"} detail={`${booking.doctor || "Not assigned"} · ${booking.status || "Pending"} · ${booking.id}`} />)}</div></section>}
+                  <section><h3 className="font-montserrat text-[9px] font-bold uppercase tracking-[0.12em] text-[#667068]">Visit history · {completedBookings.length}</h3><div className="mt-3 space-y-3">{completedBookings.length ? completedBookings.map((booking) => <History key={booking.id} date={dateLabel(booking.date)} title={booking.treatment || "Treatment"} detail={`${booking.doctor || "Not assigned"} · ${booking.id}`} />) : <p className="font-montserrat text-[9px] text-[#8a9089]">No completed visits yet.</p>}</div></section>
+                  <section><h3 className="font-montserrat text-[9px] font-bold uppercase tracking-[0.12em] text-[#667068]">Scheduled bookings · {scheduledBookings.length}</h3><div className="mt-3 space-y-3">{scheduledBookings.length ? scheduledBookings.map((booking) => <History key={booking.id} date={dateLabel(booking.date)} title={booking.treatment || "Appointment"} detail={`${booking.doctor || "Not assigned"} · ${booking.status || "Pending"} · ${booking.id}`} />) : <p className="font-montserrat text-[9px] text-[#8a9089]">No scheduled appointments.</p>}</div></section>
                 </div>}
-                {tab === "documents" && (initialPatients.some((patient) => patient.id === selected.id) ? <div className="mt-5 space-y-3"><Document title="Treatment consent" status="Signed" /><Document title="Before & after consent" status={selected.id === "PAT-1003" ? "Required" : "On file"} /><Document title="Consultation notes" status="On file" /></div> : <p className="mt-5 font-montserrat text-[10px] text-[#8a9089]">No documents on file.</p>)}
-                <button type="button" className="mt-5 min-h-11 w-full rounded-full bg-[#344c38] font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-white">Book next appointment</button>
               </> : <p className="font-seasons text-xl">Select a patient record</p>}
             </aside>
           </div>
         </section>
       </div>
+      {editor && <PatientEditor patient={editingPatient} appointmentIds={editingAppointmentIds} saving={saving} onClose={() => setEditor(null)} onSubmit={(input) => void savePatient(input)} />}
     </main>
   );
 }
 
 function History({ date, title, detail }: { date: string; title: string; detail: string }) {
   return <div className="rounded-2xl border border-[#334b39]/10 bg-white/70 p-4"><p className="font-montserrat text-[8px] uppercase text-[#92978f]">{date}</p><p className="mt-2 font-montserrat text-[10px] font-semibold text-[#3e4c42]">{title}</p><p className="mt-1 font-montserrat text-[8px] text-[#8a9089]">{detail}</p></div>;
-}
-
-function Document({ title, status }: { title: string; status: string }) {
-  const warning = status === "Required";
-  return <div className="flex items-center justify-between rounded-2xl border border-[#334b39]/10 bg-white/70 p-4"><span className="flex items-center gap-3"><i className="grid h-9 w-9 place-items-center rounded-full bg-[#e7ece4] text-[#58705b]"><Icon className="h-4 w-4"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 13h8M8 17h6" /></Icon></i><b className="font-montserrat text-[9px]">{title}</b></span><small className={`font-montserrat text-[8px] font-bold uppercase ${warning ? "text-[#9a7046]" : "text-[#5b765f]"}`}>{status}</small></div>;
 }
