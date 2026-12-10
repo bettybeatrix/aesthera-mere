@@ -16,7 +16,6 @@ const sampleEntries: AdminAuditEntry[] = [
   { id: "sample-3", timestamp: "2026-11-30T08:02:00.000Z", actor: "Clinic administrator (sample)", action: "Viewed patient record", category: "Patient records", recordId: "PAT-1003", summary: "Opened Mika Santos’s patient record." },
   { id: "sample-4", timestamp: "2026-11-30T07:50:00.000Z", actor: "Clinic administrator (sample)", action: "Changed patient data", category: "Patient records", recordId: "PAT-1002", summary: "Updated contact details while editing a booking." },
   { id: "sample-5", timestamp: "2026-11-29T09:47:00.000Z", actor: "Clinic administrator (sample)", action: "Viewed booking", category: "Appointments", recordId: "APT-1025", summary: "Opened Bianca Lim’s appointment details." },
-  { id: "sample-6", timestamp: "2026-11-29T05:30:00.000Z", actor: "Clinic administrator (sample)", action: "Opened email composer", category: "Messages", recordId: "PAT-1003", summary: "Prepared a manual email; delivery was not confirmed." },
 ];
 
 const filters: AuditFilter[] = ["All activity", "Appointments", "Patient records", "Messages"];

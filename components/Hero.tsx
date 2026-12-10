@@ -5,25 +5,11 @@ import Image from "next/image";
 import BookingTrigger from "@/components/BookingTrigger";
 import { useTreatmentsMenu } from "@/components/TreatmentsMenuProvider";
 import { ChevronRightIcon } from "@/components/Icons";
+import type { HomepageHeroSettings } from "@/types/homepage-hero";
 
-// Hero slideshow assets live in public/images/hero/.
-const slides = [
-  "/images/hero/hero1.png",
-  "/images/hero/hero2.png",
-  "/images/hero/hero3-neck-pose.png",
-  "/images/hero/hero3.png",
-  "/images/hero/hero4-two-men.png",
-  "/images/hero/hero6.png",
-  "/images/hero/hero7.png",
-];
-
-const mobileSlides = [
-  { src: "/images/hero/mobile-portrait.png", position: "center 25%" },
-  { src: "/images/hero/mobile-portrait1.png", position: "center 30%" },
-  { src: "/images/hero/mobile-group.png", position: "62% center" },
-];
-
-export default function Hero() {
+export default function Hero({ settings }: { settings: HomepageHeroSettings }) {
+  const slides = settings.desktop;
+  const mobileSlides = settings.mobile;
   const [activeSlide, setActiveSlide] = useState(0);
   const [activeMobileSlide, setActiveMobileSlide] = useState(0);
   const { setTreatmentsOpen } = useTreatmentsMenu();
@@ -31,7 +17,7 @@ export default function Hero() {
 
   useEffect(() => {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (reduceMotion.matches || slides.length < 2) return;
+    if (reduceMotion.matches || (slides.length < 2 && mobileSlides.length < 2)) return;
 
     const interval = window.setInterval(() => {
       setActiveSlide((current) => (current + 1) % slides.length);
@@ -39,7 +25,7 @@ export default function Hero() {
     }, 6500);
 
     return () => window.clearInterval(interval);
-  }, []);
+  }, [slides.length, mobileSlides.length]);
 
   useEffect(() => {
     const hero = heroRef.current;
@@ -88,11 +74,11 @@ export default function Hero() {
     >
       {/* Automatic crossfade slideshow */}
       <div className="hero-scroll-media absolute -inset-[4%] -z-20 hidden sm:block" aria-hidden="true">
-        {slides.map((src, index) => (
+        {slides.map(({ src, position }, index) => (
           <div
             key={src}
             className={`absolute inset-0 transition-opacity duration-[1000ms] ease-in-out motion-reduce:transition-none ${
-              activeSlide === index ? "opacity-100" : "opacity-0"
+              activeSlide % slides.length === index ? "opacity-100" : "opacity-0"
             }`}
           >
             <Image
@@ -102,7 +88,9 @@ export default function Hero() {
               priority={index === 0}
               quality={90}
               sizes="100vw"
-              className={`object-cover object-center ${activeSlide === index ? "hero-ken-burns-active" : ""}`}
+              className={`object-cover object-center ${activeSlide % slides.length === index ? "hero-ken-burns-active" : ""}`}
+              style={{ objectPosition: position }}
+              unoptimized={!src.startsWith("/")}
             />
           </div>
         ))}
@@ -117,7 +105,7 @@ export default function Hero() {
           <div
             key={src}
             className={`absolute inset-0 transition-opacity duration-[1000ms] ease-in-out motion-reduce:transition-none ${
-              activeMobileSlide === index ? "opacity-100" : "opacity-0"
+              activeMobileSlide % mobileSlides.length === index ? "opacity-100" : "opacity-0"
             }`}
           >
             <Image
@@ -127,8 +115,9 @@ export default function Hero() {
               priority={index === 0}
               quality={90}
               sizes="(max-width: 639px) 100vw, 1px"
-              className={`object-cover ${activeMobileSlide === index ? "hero-ken-burns-active" : ""}`}
+              className={`object-cover ${activeMobileSlide % mobileSlides.length === index ? "hero-ken-burns-active" : ""}`}
               style={{ objectPosition: position }}
+              unoptimized={!src.startsWith("/")}
             />
           </div>
         ))}

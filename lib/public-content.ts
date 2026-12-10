@@ -1,5 +1,6 @@
 import type { StaticImageData } from "next/image";
-import { treatmentCategories, type TreatmentCategory } from "@/data/treatments";
+import type { TreatmentCategory } from "@/data/treatments";
+import { getTreatmentCategories } from "@/lib/treatments";
 import type { TreatmentResult } from "@/data/results";
 import { getTreatmentResults } from "@/lib/results";
 import { getTestimonials } from "@/lib/testimonials";
@@ -11,7 +12,7 @@ import { getPromos } from "@/lib/promos";
 
 /** Public page data boundary. Current values are the existing frontend seeds. */
 export async function getPublicTreatmentCategories(): Promise<TreatmentCategory[]> {
-  return treatmentCategories;
+  return getTreatmentCategories();
 }
 
 export async function getPublicTreatmentCategory(slug: string) {

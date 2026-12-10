@@ -155,6 +155,23 @@ from the public page were archived in Supabase so they no longer appear in admin
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+### Treatments editor
+
+The Treatments admin page saves treatment names, descriptions, prices, benefits, availability, and photos to `public.treatments`. Public treatment pages, homepage cards, booking options, and navigation read available records from Supabase. Existing category and collection descriptions remain the website reference. Uploaded treatment photos use the public `treatment-images` bucket; existing photos remain in `public/images/treatments`.
+
+For a new Supabase project, apply `supabase/migrations/20261210000000_treatments.sql` in the SQL Editor, then run:
+
+```bash
+node --env-file=.env.local --experimental-strip-types scripts/seed-treatments.mjs
+node --env-file=.env.local scripts/setup-treatment-storage.mjs
+```
+
+The seed inserts missing treatments only. Admin login remains deferred, so anyone who opens the production admin editor can change public treatment content.
+
+### Clinic settings
+
+The Settings page edits the same seven `site_content` records used by the public website: address, phone, regular and closed hours, and Facebook, Instagram, and TikTok links. These values appear on the Contact page, footer, consultation sections, and in the website assistant. The Content editor uses the same records, so edits from either page stay in sync after navigation or reload. The former browser-only clinic settings and booking policy fields were removed because they did not update any public page or booking rule.
+
 ## Getting Started
 
 First, run the development server:

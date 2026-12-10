@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import OverviewWorkspace from "@/components/admin/OverviewWorkspace";
-import { treatmentCategories } from "@/data/treatments";
+import { getPublicTreatmentCategories } from "@/lib/public-content";
 import { getPublicResults } from "@/lib/public-content";
 import { getPromos } from "@/lib/promos";
 
@@ -17,6 +17,7 @@ async function AdminDashboardContent() {
   await connection();
   const promos = await getPromos();
   const results = await getPublicResults();
+  const treatmentCategories = await getPublicTreatmentCategories();
   const treatmentCount = treatmentCategories.reduce(
     (total, category) => total + category.groups.reduce((groupTotal, group) => groupTotal + group.treatments.length, 0),
     0,

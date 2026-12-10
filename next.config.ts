@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   images: {
     qualities: [75, 85, 90],
-    remotePatterns: supabaseHost ? ["promotion-images", "doctor-images"].map((bucket) => ({
+    remotePatterns: supabaseHost ? ["promotion-images", "doctor-images", "treatment-images", "homepage-images"].map((bucket) => ({
       protocol: "https" as const,
       hostname: supabaseHost,
       pathname: `/storage/v1/object/public/${bucket}/**`,

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
-import { io } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import type { PromoCampaignSettings } from "@/types/promo";
 
 export const INITIAL_PROMO_CAMPAIGN: PromoCampaignSettings = {
@@ -14,7 +14,9 @@ export const INITIAL_PROMO_CAMPAIGN: PromoCampaignSettings = {
 };
 
 export async function getPromoCampaign(): Promise<PromoCampaignSettings> {
-  await io();
+  "use cache";
+  cacheLife("hours");
+  cacheTag("promotions");
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
   if (!url || !key) throw new Error("Supabase promotions configuration is missing.");

@@ -1,8 +1,8 @@
 export type AdminRole = "superadmin" | "admin" | "marketing";
 
 export const ADMIN_MODULES = [
-  "overview", "appointments", "calendar", "patients", "doctors", "treatments",
-  "promotions", "results", "testimonials", "content", "messages", "reports",
+  "overview", "appointments", "calendar", "patients", "homepage", "doctors", "treatments",
+  "promotions", "results", "testimonials", "content", "reports",
   "users", "settings", "audit-logs",
 ] as const;
 export type AdminModule = typeof ADMIN_MODULES[number];
@@ -30,8 +30,7 @@ export function roleCanOpenPath(role: AdminRole, path: string) {
   const root = ROLE_ROOTS[role];
   if (path === root) return true;
   const moduleName = path.startsWith(`${root}/`) ? path.slice(root.length + 1) : "";
-  return ROLE_MODULES[role].includes(moduleName as AdminModule) ||
-    (moduleName === "overview" && role === "admin");
+  return ROLE_MODULES[role].includes(moduleName as AdminModule);
 }
 
 export function isAdminNavigationActive(href: string, path: string) {

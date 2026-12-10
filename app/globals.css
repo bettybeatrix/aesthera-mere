@@ -92,6 +92,16 @@ body > main {
   display: none;
 }
 
+/* Keep admin panels scrollable without showing their scrollbar tracks. */
+.admin-shell .overflow-y-auto {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.admin-shell .overflow-y-auto::-webkit-scrollbar {
+  display: none;
+}
+
 .font-montserrat {
   font-family: var(--font-montserrat), Arial, sans-serif;
 }
