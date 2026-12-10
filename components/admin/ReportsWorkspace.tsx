@@ -13,7 +13,6 @@ type Appointment = {
   date: string | null;
   dateAssumed: boolean;
   time: string;
-  client: string;
   treatment: string;
   doctor: string;
   appointmentType: string;
@@ -83,7 +82,6 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
     date: booking.date,
     dateAssumed: false,
     time: booking.time,
-    client: "Patient details protected",
     treatment: booking.treatment,
     doctor: booking.doctor,
     appointmentType: booking.appointmentType,
@@ -118,7 +116,6 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
     return periodAppointments.filter((appointment) => {
       const matchesQuery = !normalizedQuery || [
         appointment.id,
-        appointment.client,
         appointment.treatment,
         appointment.doctor,
         appointment.appointmentType,
@@ -400,11 +397,11 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
           {pageAppointments.length ? <div className="overflow-x-auto">
             <table className="w-full min-w-[790px] border-collapse text-left">
               <thead><tr className="font-montserrat text-[8px] font-semibold uppercase tracking-[0.1em] text-[#92978f]">
-                {["Date & time", "Patient", "Treatment", "Doctor", "Source", "Status"].map((item) => <th key={item} scope="col" className="px-5 py-3 font-semibold first:pl-6">{item}</th>)}
+                {["Date & time", "Booking reference", "Treatment", "Doctor", "Appointment type", "Status"].map((item) => <th key={item} scope="col" className="px-5 py-3 font-semibold first:pl-6">{item}</th>)}
               </tr></thead>
               <tbody className="divide-y divide-[#334b39]/7">{pageAppointments.map((appointment, index) => <tr key={`${appointment.id}-${index}`} className="transition-colors duration-150 hover:bg-[#f8f7f2]">
                 <td className="px-5 py-4 pl-6 font-montserrat text-[9px] text-[#606c62]"><span className="block font-semibold text-[#46564a]">{formatDate(appointment.date)}{appointment.dateAssumed ? " *" : ""}</span><span className="mt-1 block text-[8px] text-[#92978f]">{formatTime(appointment.time)}</span></td>
-                <td className="px-5 py-4 font-montserrat text-[9px] font-semibold text-[#435046]">{appointment.client}<span className="mt-1 block font-normal text-[8px] text-[#92978f]">{appointment.id}</span></td>
+                <td className="px-5 py-4 font-montserrat text-[9px] font-semibold text-[#435046]">{appointment.id}</td>
                 <td className="px-5 py-4 font-montserrat text-[9px] text-[#606c62]">{appointment.treatment}</td>
                 <td className="px-5 py-4 font-montserrat text-[9px] text-[#606c62]">{appointment.doctor}</td>
                 <td className="px-5 py-4 font-montserrat text-[9px] text-[#606c62]">{appointment.appointmentType}</td>
