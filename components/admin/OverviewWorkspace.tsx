@@ -12,7 +12,7 @@ import type { AppointmentCore } from "@/types/clinic";
 type Status = "Pending" | "Confirmed" | "Completed";
 type Appointment = Omit<AppointmentCore, "status"> & { status: Status; [key: string]: unknown };
 type PromoSummary = { id: string; title: string; badge: string };
-type Props = { treatmentCount: number; categoryCount: number; resultCount: number; promos: PromoSummary[]; promoCount: number };
+type Props = { treatmentCount: number; categoryCount: number; resultCount: number; promos: PromoSummary[]; promoCount: number; reportData: import("@/lib/overview-reports").OverviewReportData };
 type IconProps = SVGProps<SVGSVGElement>;
 
 const seedAppointments: Appointment[] = [
@@ -46,7 +46,7 @@ function auditFailure(events: NewAdminAuditEntry[]) {
   catch (error) { return ` Audit history could not be updated: ${error instanceof Error ? error.message : "unknown storage error"}`; }
 }
 
-export default function OverviewWorkspace({ treatmentCount, categoryCount, resultCount, promos, promoCount }: Props) {
+export default function OverviewWorkspace({ treatmentCount, categoryCount, resultCount, promos, promoCount, reportData }: Props) {
   const [appointments, setAppointments] = useState(() => linkPatientBookings(seedAppointments));
   const [hydrated, setHydrated] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -83,16 +83,16 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
 
   const selected = appointments.find((item) => item.id === selectedId) ?? null;
   const currentAppointments = useMemo(() => appointments.filter((item) => !item.date || item.date === manilaDateKey()), [appointments]);
-  const pendingCount = currentAppointments.filter((item) => item.status === "Pending").length;
-  const confirmedCount = currentAppointments.filter((item) => item.status === "Confirmed").length;
+  const pendingCount = reportData.bookingRequests.pending;
+  const confirmedCount = reportData.bookingRequests.confirmed;
   const sortedAppointments = useMemo(() => [...currentAppointments].sort((a, b) => a.time.localeCompare(b.time)), [currentAppointments]);
   const currentMonth = manilaDateKey().slice(0, 7);
-  const monthlyPatients = new Set(appointments.filter((item) => item.date?.startsWith(currentMonth)).map((item) => item.patientId ?? item.client.trim().toLowerCase())).size;
+  const monthlyPatients = "—";
   const manilaToday = new Date(`${manilaDateKey()}T12:00:00+08:00`);
   const weekday = (manilaToday.getUTCDay() + 6) % 7;
   const weekStart = new Date(manilaToday.getTime() - weekday * 86400000);
   const weekDates = chartDays.map((_, index) => new Date(weekStart.getTime() + index * 86400000).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }));
-  const weeklyCounts = weekDates.map((date) => appointments.filter((item) => item.date === date).length);
+  const weeklyCounts = weekDates.map((date) => reportData.bookingRequests.weekly.find((item) => item.label === date)?.count ?? 0);
   const weeklyTotal = weeklyCounts.reduce((sum, count) => sum + count, 0);
   const chartValues = weeklyCounts.map((count) => count ? Math.max(12, count / Math.max(...weeklyCounts, 1) * 100) : 2);
   const today = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", weekday: "long", month: "long", day: "numeric" }).format(new Date());
@@ -161,9 +161,9 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
   }
 
   const metrics = [
-    { label: "Today’s appointments", value: currentAppointments.length, trend: "Today", href: "#appointments", icon: <Icon><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></Icon> },
-    { label: "Booked patients this month", value: monthlyPatients, trend: "Local schedule", href: "/admin/patients", icon: <Icon><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /></Icon> },
-    { label: "Treatment catalog", value: treatmentCount, trend: `${categoryCount} categories`, href: "#catalog", icon: <Icon><path d="M12 3v18M3 12h18" /><circle cx="12" cy="12" r="9" /></Icon> },
+    { label: "Today’s booking requests", value: reportData.bookingRequests.today, trend: "Today", href: "#appointments", icon: <Icon><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></Icon> },
+    { label: "Registered patients", value: monthlyPatients, trend: "Awaiting patient module", href: "/admin/patients", icon: <Icon><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /></Icon> },
+    { label: "Available treatments", value: reportData.sourceAvailable ? reportData.treatments.available : treatmentCount, trend: `${categoryCount} categories`, href: "#catalog", icon: <Icon><path d="M12 3v18M3 12h18" /><circle cx="12" cy="12" r="9" /></Icon> },
     { label: "Active promotions", value: promoCount, trend: "Live", href: "/promos", icon: <Icon><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7M2 7h20v5H2zM12 7v14" /></Icon> },
   ];
 
@@ -188,7 +188,7 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
             <Link href="/admin/appointments" className="flex min-h-12 items-center justify-center border-t border-[#334b39]/8 font-montserrat text-[9px] font-bold uppercase tracking-[0.12em] text-[#526b56] hover:bg-[#f7f6f1]">Manage all appointments</Link>
           </section>
 
-          <section className="rounded-[24px] border border-[#334b39]/10 bg-[#344b38] p-6 text-white shadow-[0_18px_45px_-28px_rgba(30,55,35,0.75)]"><div className="flex items-start justify-between"><div><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-white/45">Weekly activity</p><p className="font-seasons mt-3 text-[38px] leading-none">{weeklyTotal}</p><p className="mt-2 font-montserrat text-[10px] text-white/55">appointments this week</p></div><span className="rounded-full bg-white/10 px-2.5 py-1 font-montserrat text-[9px] font-semibold text-[#d8c7a7]">Local schedule</span></div><div className="mt-8 flex h-40 items-end justify-between gap-2 border-b border-white/10 pb-3">{chartValues.map((value, index) => <div key={chartDays[index]} className="flex h-full flex-1 flex-col justify-end gap-2"><div className="group relative flex h-full items-end justify-center"><span className="absolute hidden rounded bg-white px-1.5 py-1 font-montserrat text-[8px] font-bold text-[#344b38] group-hover:block" style={{ bottom: `calc(${value}% + 8px)` }}>{weeklyCounts[index]}</span><div className={`w-full max-w-7 rounded-t-md ${index === 5 ? "bg-[#d7c19c]" : "bg-white/20"}`} style={{ height: `${value}%` }} /></div><span className="text-center font-montserrat text-[8px] text-white/45">{chartDays[index]}</span></div>)}</div><div className="mt-5 grid grid-cols-2 gap-3"><div className="rounded-xl bg-white/[0.06] p-3"><p className="font-montserrat text-[8px] uppercase tracking-[0.12em] text-white/40">Confirmed</p><p className="font-seasons mt-1.5 text-xl">{confirmedCount}</p></div><div className="rounded-xl bg-white/[0.06] p-3"><p className="font-montserrat text-[8px] uppercase tracking-[0.12em] text-white/40">Pending</p><p className="font-seasons mt-1.5 text-xl">{pendingCount}</p></div></div></section>
+          <section className="rounded-[24px] border border-[#334b39]/10 bg-[#344b38] p-6 text-white shadow-[0_18px_45px_-28px_rgba(30,55,35,0.75)]"><div className="flex items-start justify-between"><div><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-white/45">Weekly activity</p><p className="font-seasons mt-3 text-[38px] leading-none">{weeklyTotal}</p><p className="mt-2 font-montserrat text-[10px] text-white/55">booking requests this week</p></div><span className="rounded-full bg-white/10 px-2.5 py-1 font-montserrat text-[9px] font-semibold text-[#d8c7a7]">Database</span></div><div className="mt-8 flex h-40 items-end justify-between gap-2 border-b border-white/10 pb-3">{chartValues.map((value, index) => <div key={chartDays[index]} className="flex h-full flex-1 flex-col justify-end gap-2"><div className="group relative flex h-full items-end justify-center"><span className="absolute hidden rounded bg-white px-1.5 py-1 font-montserrat text-[8px] font-bold text-[#344b38] group-hover:block" style={{ bottom: `calc(${value}% + 8px)` }}>{weeklyCounts[index]}</span><div className={`w-full max-w-7 rounded-t-md ${index === 5 ? "bg-[#d7c19c]" : "bg-white/20"}`} style={{ height: `${value}%` }} /></div><span className="text-center font-montserrat text-[8px] text-white/45">{chartDays[index]}</span></div>)}</div><div className="mt-5 grid grid-cols-2 gap-3"><div className="rounded-xl bg-white/[0.06] p-3"><p className="font-montserrat text-[8px] uppercase tracking-[0.12em] text-white/40">Confirmed requests</p><p className="font-seasons mt-1.5 text-xl">{confirmedCount}</p></div><div className="rounded-xl bg-white/[0.06] p-3"><p className="font-montserrat text-[8px] uppercase tracking-[0.12em] text-white/40">Pending requests</p><p className="font-seasons mt-1.5 text-xl">{pendingCount}</p></div></div></section>
         </div>
 
         <div className="mt-5 grid gap-5 lg:grid-cols-3">
