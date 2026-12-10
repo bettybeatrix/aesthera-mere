@@ -168,6 +168,10 @@ node --env-file=.env.local scripts/setup-treatment-storage.mjs
 
 The seed inserts missing treatments only. Admin login remains deferred, so anyone who opens the production admin editor can change public treatment content.
 
+### Clinic settings
+
+The Settings page edits the same seven `site_content` records used by the public website: address, phone, regular and closed hours, and Facebook, Instagram, and TikTok links. These values appear on the Contact page, footer, consultation sections, and in the website assistant. The Content editor uses the same records, so edits from either page stay in sync after navigation or reload. The former browser-only clinic settings and booking policy fields were removed because they did not update any public page or booking rule.
+
 ## Getting Started
 
 First, run the development server:
