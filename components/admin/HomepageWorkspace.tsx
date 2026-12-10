@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { HomepageHeroSettings } from "@/types/homepage-hero";
 
 type Kind = keyof HomepageHeroSettings;
@@ -15,6 +15,7 @@ export default function HomepageWorkspace({ initialSettings }: { initialSettings
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const addInputs = useRef<Record<Kind, HTMLInputElement | null>>({ desktop: null, mobile: null });
 
   function chooseImage(kind: Kind, index: number, file: File | undefined) {
     if (!file) return;
@@ -84,24 +85,16 @@ export default function HomepageWorkspace({ initialSettings }: { initialSettings
             </div>
           </article>;
         })}
-        {settings[kind].length < 30 && <article className="flex flex-col overflow-hidden rounded-[20px] border border-dashed border-[#405745]/30 bg-[#f7f6f1]">
-          <div className={`relative flex items-center justify-center bg-[#e8eee6] ${kind === "mobile" ? "aspect-[4/5]" : "aspect-video"}`}>
-            {draft?.kind === kind && draft.index === settings[kind].length ?
-              <Image src={draft.src} alt={`Preview of new ${kind} slide`} fill sizes="(max-width: 768px) 90vw, 32vw" className="object-cover" unoptimized /> :
-              <span className="font-seasons text-4xl text-[#405745]" aria-hidden="true">+</span>}
-          </div>
-          <div className="space-y-3 p-4">
-            <label className="block font-montserrat text-[10px] font-semibold text-[#405745]">
-              Add picture
-              <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || !!draft} aria-label={`Add ${kind} picture`} onChange={(event) => { chooseImage(kind, settings[kind].length, event.target.files?.[0]); event.currentTarget.value = ""; }} className="mt-2 block w-full text-[10px] text-[#667068] file:mr-3 file:rounded-full file:border-0 file:bg-[#405745] file:px-3 file:py-2 file:text-[9px] file:font-semibold file:text-white" />
-            </label>
-            {draft?.kind === kind && draft.index === settings[kind].length && <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={busy} onClick={() => void change({ action: "add", kind, index: settings[kind].length, image: draft.src })} className="min-h-10 rounded-full bg-[#405745] px-4 font-montserrat text-[9px] font-semibold text-white disabled:opacity-40">{busy ? "Saving…" : "Save new picture"}</button>
-              <button type="button" disabled={busy} onClick={() => setDraft(null)} className="min-h-10 rounded-full border border-[#405745]/20 px-4 font-montserrat text-[9px] font-semibold text-[#405745] disabled:opacity-40">Cancel</button>
-            </div>}
-          </div>
-        </article>}
       </div>
+      {settings[kind].length < 30 && <div className="mt-5 flex flex-wrap items-center gap-3">
+        <input ref={(element) => { addInputs.current[kind] = element; }} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || !!draft} aria-label={`Choose new ${kind} image`} onChange={(event) => { chooseImage(kind, settings[kind].length, event.target.files?.[0]); event.currentTarget.value = ""; }} className="sr-only" />
+        <button type="button" disabled={busy || !!draft} onClick={() => addInputs.current[kind]?.click()} className="min-h-11 rounded-full border border-[#405745]/25 bg-[#f7f6f1] px-5 font-montserrat text-[10px] font-semibold text-[#405745] disabled:opacity-40">+ Add image</button>
+        {draft?.kind === kind && draft.index === settings[kind].length && <>
+          <Image src={draft.src} alt={`Preview of new ${kind} image`} width={56} height={56} className="h-14 w-14 rounded-lg object-cover" unoptimized />
+          <button type="button" disabled={busy} onClick={() => void change({ action: "add", kind, index: settings[kind].length, image: draft.src })} className="min-h-10 rounded-full bg-[#405745] px-4 font-montserrat text-[9px] font-semibold text-white disabled:opacity-40">{busy ? "Saving…" : "Save image"}</button>
+          <button type="button" disabled={busy} onClick={() => setDraft(null)} className="min-h-10 rounded-full border border-[#405745]/20 px-4 font-montserrat text-[9px] font-semibold text-[#405745] disabled:opacity-40">Cancel</button>
+        </>}
+      </div>}
     </section>;
   }
 
