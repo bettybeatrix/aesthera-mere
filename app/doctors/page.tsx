@@ -1,8 +1,6 @@
 import DoctorsContent from "./DoctorsContent";
 import { getPublicDoctorPageProfiles } from "@/lib/public-content";
 import { Suspense } from "react";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
 
 async function PublishedDoctors() {
   const doctors = await getPublicDoctorPageProfiles();
@@ -12,7 +10,6 @@ async function PublishedDoctors() {
 export default function DoctorsPage() {
   return (
     <>
-      <Navbar />
       <main className="min-h-screen bg-[#FFFCF3]">
         <section className="mx-auto max-w-[1200px] px-6 pb-5 pt-14 text-center md:px-10 md:pb-8 md:pt-16">
           <h1 className="font-seasons text-[44px] leading-[1.1] text-[#4C5534] sm:text-[50px] md:text-[56px]">
@@ -38,7 +35,6 @@ export default function DoctorsPage() {
           <PublishedDoctors />
         </Suspense>
       </main>
-      <Footer />
     </>
   );
 }

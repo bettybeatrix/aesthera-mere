@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import AppointmentSources from "@/components/admin/AppointmentSources";
+import WebsiteBookingRequestsWorkspace from "@/components/admin/WebsiteBookingRequestsWorkspace";
 
 export const metadata: Metadata = {
   title: "Appointments | Aesthera Mère Admin",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function AppointmentsPage() {
-  return <AppointmentSources />;
+  return <WebsiteBookingRequestsWorkspace />;
 }

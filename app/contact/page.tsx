@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
 import ContactHero from "@/components/ContactHero";
 import ContactMap from "@/components/ContactMap";
 import { ChevronRightIcon } from "@/components/Icons";
 import { getPublicClinicDetails } from "@/lib/public-content";
 import { Suspense } from "react";
+import PublicPageFallback from "@/components/PublicPageFallback";
 
 export const metadata: Metadata = {
   title: "Contact & Visit Us | Aesthera Mère",
@@ -14,14 +13,13 @@ export const metadata: Metadata = {
 };
 
 export default function ContactPage() {
-  return <Suspense fallback={<div className="min-h-screen bg-[#FFFCF3]" aria-label="Loading Contact page" />}><ContactContent /></Suspense>;
+  return <Suspense fallback={<PublicPageFallback label="Contact page" />}><ContactContent /></Suspense>;
 }
 
 async function ContactContent() {
   const clinic = await getPublicClinicDetails();
   return (
     <>
-      <Navbar />
       <main className="bg-[#FFFCF3] text-[#4C5534]">
         <ContactHero />
 
@@ -65,7 +63,6 @@ async function ContactContent() {
           </div>
         </section>
       </main>
-      <Footer />
     </>
   );
 }

@@ -75,7 +75,7 @@ export default function DoctorsContent({ doctors }: { doctors: DoctorPageProfile
                         fill
                         sizes="(max-width: 768px) 100vw, 45vw"
                         priority={index === 0}
-                        className={`object-cover transition-transform duration-[1100ms] ease-[cubic-bezier(0.19,0.9,0.24,1)] motion-reduce:transition-none group-hover:scale-[1.04] motion-reduce:group-hover:scale-100 ${
+                        className={`object-cover transition-transform duration-500 ease-[cubic-bezier(0.19,0.9,0.24,1)] motion-reduce:transition-none group-hover:scale-[1.035] motion-reduce:group-hover:scale-100 ${
                           doctor.id === "dr-ian"
                             ? "object-[50%_40%]"
                             : "object-center"

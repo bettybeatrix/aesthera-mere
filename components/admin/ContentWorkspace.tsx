@@ -208,7 +208,6 @@ export default function ContentWorkspace({ initialEntries }: Props) {
           <div className="grid gap-3 border-b border-[#334b39]/10 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <div>
               <h2 className="font-seasons text-2xl text-[#4C5534]">Website content</h2>
-              <p className="mt-1 font-montserrat text-[9px] text-[#80755F]">Save changes to Supabase to update the public website.</p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[#80755F]/20 bg-[#F8F4EB] px-3 sm:w-[280px]">
@@ -295,7 +294,7 @@ export default function ContentWorkspace({ initialEntries }: Props) {
 
       {formOpen && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#25291f]/55 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) closeForm(); }}>
-          <div className="max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-[24px] shadow-2xl">{formPanel}</div>
+          <div className="scrollbar-hidden max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-[24px] shadow-2xl">{formPanel}</div>
         </div>
       )}
 

@@ -14,7 +14,7 @@ export default function TreatmentSubcategoryCard({
     <Link
       href={`/treatments/${categorySlug}/${group.slug}`}
       data-motion="card"
-      className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-[#80755F]/20 bg-white shadow-[0_12px_32px_rgba(76,85,52,0.06)] transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,0.7,0.28,1)] hover:-translate-y-1 hover:border-[#B39552]/35 hover:shadow-[0_20px_44px_rgba(76,85,52,0.13)]"
+      className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-[#80755F]/20 bg-white shadow-[0_12px_32px_rgba(76,85,52,0.06)] transition-[transform,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,0.7,0.28,1)] hover:-translate-y-0.5 hover:border-[#B39552]/35 hover:shadow-[0_20px_44px_rgba(76,85,52,0.13)] motion-reduce:hover:translate-y-0"
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-[#80755F]/10">
         <Image
@@ -23,7 +23,7 @@ export default function TreatmentSubcategoryCard({
           fill
           quality={90}
           sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw"
-          className="object-cover transition-transform duration-[1100ms] ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:scale-[1.045]"
+          className="object-cover transition-transform duration-500 ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:scale-[1.035] motion-reduce:group-hover:scale-100"
         />
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#4C5534]/45 via-transparent to-transparent" />
       </div>

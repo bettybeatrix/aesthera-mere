@@ -338,7 +338,6 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
                 </div>
                 <button type="button" onClick={closeForm} className="font-montserrat text-[9px] font-bold uppercase text-[#4f6442]">Close</button>
               </div>
-              <p className="mt-3 font-montserrat text-[10px] leading-5 text-[#80755f]">Save doctor details and images to Supabase to update the public website.</p>
   
               <form onSubmit={saveDoctor} className="mt-5 space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -383,7 +382,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
           )}
         </div>
       {availabilityDoctor && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-[#172119]/55 px-4 py-8 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAvailabilityDoctor(null); }}>
+        <div className="scrollbar-hidden fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-[#172119]/55 px-4 py-8 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAvailabilityDoctor(null); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="doctor-availability-title" className="my-auto w-full max-w-[760px] rounded-[24px] border border-[#334b39]/10 bg-[#fffcf3] p-6 shadow-2xl sm:p-8">
             {notice && <p role="alert" className="mb-4 rounded-xl bg-[#f3e8e2] px-4 py-3 font-montserrat text-xs text-[#8a5148]">{notice}</p>}
             <div className="flex items-start justify-between gap-4">
@@ -487,7 +486,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
           </section>
         </div>
       )}
-      {previewOpen && <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#FFFCF3]" role="dialog" aria-modal="true" aria-label="Doctor changes preview"><div className="sticky top-0 z-[110] flex items-center justify-between gap-3 border-b border-[#80755F]/20 bg-[#293b2e] px-5 py-3 text-white"><p className="font-montserrat text-[10px] font-semibold">Preview · save to publish changes</p><button type="button" onClick={() => setPreviewOpen(false)} className="min-h-9 rounded-full border border-white/30 px-4 font-montserrat text-[9px] font-semibold uppercase">Close preview</button></div><div inert><DoctorsContent doctors={previewDoctors} /></div></div>}
+      {previewOpen && <div className="scrollbar-hidden fixed inset-0 z-[100] overflow-y-auto bg-[#FFFCF3]" role="dialog" aria-modal="true" aria-label="Doctor changes preview"><div className="sticky top-0 z-[110] flex items-center justify-between gap-3 border-b border-[#80755F]/20 bg-[#293b2e] px-5 py-3 text-white"><p className="font-montserrat text-[10px] font-semibold">Preview · save to publish changes</p><button type="button" onClick={() => setPreviewOpen(false)} className="min-h-9 rounded-full border border-white/30 px-4 font-montserrat text-[9px] font-semibold uppercase">Close preview</button></div><div inert><DoctorsContent doctors={previewDoctors} /></div></div>}
       </div>
     </main>
   );

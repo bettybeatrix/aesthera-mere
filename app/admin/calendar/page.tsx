@@ -1,5 +1,5 @@
-import CalendarSources from "@/components/admin/CalendarSources";
+import ScheduledAppointmentsCalendar from "@/components/admin/ScheduledAppointmentsCalendar";
 
 export default function AdminCalendarPage() {
-  return <CalendarSources />;
+  return <ScheduledAppointmentsCalendar />;
 }

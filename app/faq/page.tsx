@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
 import FAQContent from "./FAQContent";
 import { getPublicFAQs } from "@/lib/public-content";
 import { Suspense } from "react";
+import PublicPageFallback from "@/components/PublicPageFallback";
 
 export const metadata: Metadata = {
   title: "FAQs | Aesthera Mère",
@@ -12,18 +11,16 @@ export const metadata: Metadata = {
 };
 
 export default function FAQPage() {
-  return <Suspense fallback={<div className="min-h-screen bg-[#FFFCF3]" aria-label="Loading FAQs" />}><FAQContentData /></Suspense>;
+  return <Suspense fallback={<PublicPageFallback label="FAQs" />}><FAQContentData /></Suspense>;
 }
 
 async function FAQContentData() {
   const items = await getPublicFAQs();
   return (
     <>
-      <Navbar />
       <main className="min-h-screen bg-[#FFFCF3] text-[#4C5534]">
         <FAQContent items={items} />
       </main>
-      <Footer />
     </>
   );
 }

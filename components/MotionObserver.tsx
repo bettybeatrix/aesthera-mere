@@ -6,9 +6,6 @@ import { usePathname } from "next/navigation";
 const REVEAL_SELECTOR = [
   "[data-motion]",
   "[data-scroll-reveal]",
-  ".public-route-inner main article",
-  ".public-route-inner main figure",
-  ".public-route-inner main h2",
   ".doctor-expertise-chip",
 ].join(", ");
 
@@ -17,12 +14,12 @@ const MAGNETIC_SELECTOR = "[data-magnetic], .luxury-button";
 function createRevealAnimation(el: HTMLElement) {
   const kind = el.dataset.motion ?? (el.matches(".doctor-expertise-chip") ? "chip" : "card");
   const presets: Record<string, { transform: string; duration: number; easing: string }> = {
-    title: { transform: "translate3d(0, 22px, 0)", duration: 950, easing: "cubic-bezier(0.16, 0.84, 0.28, 1)" },
-    text: { transform: "translate3d(0, 16px, 0)", duration: 750, easing: "cubic-bezier(0.19, 0.9, 0.24, 1)" },
-    rule: { transform: "scaleX(0)", duration: 800, easing: "cubic-bezier(0.19, 0.9, 0.24, 1)" },
-    image: { transform: "translate3d(0, 20px, 0) scale(0.985)", duration: 950, easing: "cubic-bezier(0.16, 0.84, 0.28, 1)" },
-    chip: { transform: "translate3d(0, 12px, 0) scale(0.96)", duration: 600, easing: "cubic-bezier(0.19, 0.9, 0.24, 1)" },
-    card: { transform: "translate3d(0, 24px, 0)", duration: 820, easing: "cubic-bezier(0.16, 0.84, 0.28, 1)" },
+    title: { transform: "translate3d(0, 12px, 0)", duration: 480, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    text: { transform: "translate3d(0, 9px, 0)", duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    rule: { transform: "scaleX(0)", duration: 450, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    image: { transform: "translate3d(0, 12px, 0) scale(0.99)", duration: 500, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    chip: { transform: "translate3d(0, 7px, 0)", duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    card: { transform: "translate3d(0, 12px, 0)", duration: 460, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
   };
   const preset = presets[kind] ?? presets.card;
   const delay = Number.parseInt(el.dataset.motionDelay ?? "0", 10);
@@ -34,7 +31,7 @@ function createRevealAnimation(el: HTMLElement) {
     ],
     {
       duration: preset.duration,
-      delay: Number.isFinite(delay) ? Math.max(0, delay) : 0,
+      delay: Number.isFinite(delay) ? Math.min(180, Math.max(0, delay)) : 0,
       easing: preset.easing,
       fill: "both",
     },

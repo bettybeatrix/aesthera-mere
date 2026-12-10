@@ -3,10 +3,13 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import MotionObserver from "@/components/MotionObserver";
+import Navbar from "@/components/Navbar";
 
-export default function PageTransition({ children }: { children: ReactNode }) {
+export default function PageTransition({ children, footer }: { children: ReactNode; footer: ReactNode }) {
   const pathname = usePathname();
-  const admin = pathname.startsWith("/admin");
+  const admin = ["/admin", "/marketing", "/superadmin"].some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
   const shellRef = useRef<HTMLDivElement>(null);
   const previousPathname = useRef(pathname);
 
@@ -44,7 +47,9 @@ export default function PageTransition({ children }: { children: ReactNode }) {
       }
     >
       {!admin && <MotionObserver />}
+      {!admin && <Navbar />}
       {children}
+      {!admin && footer}
     </div>
   );
 }

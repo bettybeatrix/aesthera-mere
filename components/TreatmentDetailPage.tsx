@@ -1,8 +1,6 @@
 import Image from "next/image";
 import { ChevronLeftIcon } from "@/components/Icons";
 import Link from "next/link";
-import Footer from "@/components/Footer";
-import Navbar from "@/components/Navbar";
 import BookingTrigger from "@/components/BookingTrigger";
 import type { Treatment, TreatmentCategory, TreatmentGroup } from "@/data/treatments";
 
@@ -37,7 +35,6 @@ export default function TreatmentDetailPage({
 
   return (
     <>
-      <Navbar />
       <main className="bg-[#F6F3ED] text-[#4C5534]">
         <div className="border-b border-[#80755F]/15 px-6 py-5 md:px-10">
           <nav aria-label="Breadcrumb" className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-2 font-montserrat text-[9px] font-semibold uppercase tracking-[0.13em] text-[#80755F] sm:text-[10px]">
@@ -117,7 +114,6 @@ export default function TreatmentDetailPage({
           </article>
         </section>
       </main>
-      <Footer />
     </>
   );
 }

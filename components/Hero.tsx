@@ -36,7 +36,7 @@ export default function Hero() {
     const interval = window.setInterval(() => {
       setActiveSlide((current) => (current + 1) % slides.length);
       setActiveMobileSlide((current) => (current + 1) % mobileSlides.length);
-    }, 4000);
+    }, 6500);
 
     return () => window.clearInterval(interval);
   }, []);
@@ -53,10 +53,10 @@ export default function Hero() {
       const travel = Math.min(hero.offsetHeight * 0.72, window.innerHeight * 0.9);
       const progress = Math.min(1, Math.max(0, -rect.top / Math.max(travel, 1)));
 
-      hero.style.setProperty("--hero-content-y", `${progress * -46}px`);
-      hero.style.setProperty("--hero-content-opacity", `${Math.max(0, 1 - progress * 1.5)}`);
-      hero.style.setProperty("--hero-media-y", `${progress * 52}px`);
-      hero.style.setProperty("--hero-media-scale", `${1.025 + progress * 0.035}`);
+      hero.style.setProperty("--hero-content-y", `${progress * -16}px`);
+      hero.style.setProperty("--hero-content-opacity", `${Math.max(0.7, 1 - progress * 0.3)}`);
+      hero.style.setProperty("--hero-media-y", `${progress * 16}px`);
+      hero.style.setProperty("--hero-media-scale", `${1.01 + progress * 0.01}`);
     };
 
     const requestUpdate = () => {

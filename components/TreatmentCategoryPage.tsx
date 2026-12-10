@@ -1,7 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import Footer from "@/components/Footer";
-import Navbar from "@/components/Navbar";
 import OpenTreatmentsMenuButton from "@/components/OpenTreatmentsMenuButton";
 import TreatmentSubcategoryCard from "@/components/TreatmentSubcategoryCard";
 import type { TreatmentCategory } from "@/data/treatments";
@@ -10,7 +8,6 @@ export default function TreatmentCategoryPage({ category }: { category: Treatmen
   const sections = [...new Set(category.groups.map((group) => group.section ?? ""))];
   return (
     <>
-      <Navbar />
       <main className="bg-[#FFFCF3] text-[#4C5534]">
         <section className="relative isolate overflow-hidden border-b border-[#80755F]/15">
           <div className="mx-auto grid max-w-[1440px] lg:min-h-[500px] lg:grid-cols-[1.05fr_0.95fr]">
@@ -53,7 +50,6 @@ export default function TreatmentCategoryPage({ category }: { category: Treatmen
           </div>
         </section>
       </main>
-      <Footer />
     </>
   );
 }

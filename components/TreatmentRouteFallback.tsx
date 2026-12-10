@@ -1,10 +1,7 @@
-import Footer from "@/components/Footer";
-import Navbar from "@/components/Navbar";
 
 export default function TreatmentRouteFallback() {
   return (
     <>
-      <Navbar />
       <main className="min-h-[70vh] bg-[#FFFCF3] px-6 py-12 text-[#4C5534] md:px-10 md:py-16" aria-busy="true">
         <div className="mx-auto max-w-[1280px]">
           <div className="h-3 w-48 animate-pulse rounded-full bg-[#80755F]/15" />
@@ -18,7 +15,6 @@ export default function TreatmentRouteFallback() {
           </div>
         </div>
       </main>
-      <Footer />
     </>
   );
 }

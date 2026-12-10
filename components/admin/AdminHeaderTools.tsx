@@ -76,7 +76,7 @@ function SearchResults({
   if (!appointments.length && !patients.length) return <p className="px-4 py-3 font-montserrat text-[10px] text-[#7a8079]">No matching appointments or patients.</p>;
 
   return (
-    <div className="max-h-[min(60vh,420px)] overflow-y-auto p-2">
+    <div className="scrollbar-hidden max-h-[min(60vh,420px)] overflow-y-auto p-2">
       {patients.length > 0 && (
         <section>
           <p className="px-3 py-2 font-montserrat text-[8px] font-bold uppercase tracking-[0.14em] text-[#92978f]">Patients</p>
@@ -283,7 +283,7 @@ export default function AdminHeaderTools() {
               {storageError ? (
                 <p role="alert" className="px-4 py-5 font-montserrat text-[10px] text-[#8d4a40]">{storageError}</p>
               ) : pendingAppointments.length ? (
-                <ul className="max-h-[min(60vh,420px)] divide-y divide-[#334b39]/8 overflow-y-auto">
+                <ul className="scrollbar-hidden max-h-[min(60vh,420px)] divide-y divide-[#334b39]/8 overflow-y-auto">
                   {pendingAppointments.slice(0, 8).map((appointment) => (
                     <li key={appointment.id}>
                       <Link href={`/admin/appointments#${encodeURIComponent(appointment.id)}`} onClick={() => setNotificationsOpen(false)} className="block px-4 py-3 hover:bg-[#f1f2ec]">

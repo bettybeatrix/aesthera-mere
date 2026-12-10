@@ -295,7 +295,6 @@ export default function PromotionsWorkspace({ initialPromos, initialCampaign, in
           <div>
             <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">Website management</p>
             <h1 className="mt-2 font-seasons text-[clamp(2.2rem,4vw,3.2rem)] leading-none text-[#4C5534]">Promotions</h1>
-            <p className="mt-3 font-montserrat text-[10px] leading-5 text-[#80755F]">Promotion cards, campaign hero, and treatment packages save to Supabase and appear on the public website.</p>
           </div>
 
         </div>

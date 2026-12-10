@@ -337,7 +337,7 @@ function PromoCardItem({
       data-motion-delay={String((index % 3) * 90)}
       onClick={onClick}
       aria-label={`View ${card.title} details`}
-      className="group flex w-full flex-col overflow-hidden rounded-[20px] border border-[#80755F]/20 bg-white text-left shadow-[0_8px_24px_-20px_rgba(30,58,42,0.28)] transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,0.7,0.28,1)] hover:-translate-y-1 hover:border-[#B39552]/40 hover:shadow-[0_20px_44px_-20px_rgba(30,58,42,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4C5534] focus-visible:ring-offset-2"
+      className="group flex w-full flex-col overflow-hidden rounded-[20px] border border-[#80755F]/20 bg-white text-left shadow-[0_8px_24px_-20px_rgba(30,58,42,0.28)] transition-[transform,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,0.7,0.28,1)] hover:-translate-y-0.5 hover:border-[#B39552]/40 hover:shadow-[0_20px_44px_-20px_rgba(30,58,42,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4C5534] focus-visible:ring-offset-2 motion-reduce:hover:translate-y-0"
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#E7E1D7]">
         <Image
@@ -346,7 +346,7 @@ function PromoCardItem({
           fill
           quality={85}
           sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw"
-          className="object-cover object-center transition-transform duration-[1100ms] ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:scale-[1.04]"
+          className="object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.19,0.9,0.24,1)] group-hover:scale-[1.035] motion-reduce:group-hover:scale-100"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
         <span className="absolute left-4 top-4 rounded-full bg-[#4C5534] px-3 py-1.5 font-montserrat text-[10px] tracking-[0.06em] text-white">

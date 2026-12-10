@@ -86,7 +86,6 @@ export default function TestimonialsWorkspace({ initialTestimonials }: { initial
     <header className="border-b border-[#80755F]/15 bg-[#F1EBDD] px-6 py-7 md:px-10"><div className="mx-auto max-w-[1280px]">
       <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">Website management</p>
       <h1 className="mt-2 font-seasons text-[clamp(2.2rem,4vw,3.2rem)] leading-none">Testimonials</h1>
-      <p className="mt-3 font-montserrat text-xs text-[#80755F]">Approved testimonials appear on the homepage. Changes are saved to Supabase.</p>
     </div></header>
     <div className="mx-auto max-w-[1280px] px-6 pt-7 md:px-10">
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Testimonial summary">
@@ -110,7 +109,7 @@ export default function TestimonialsWorkspace({ initialTestimonials }: { initial
         </article>)}</div> : <p className="rounded-[22px] border border-dashed border-[#80755F]/25 bg-[#F8F4EB] px-6 py-16 text-center font-seasons text-2xl">No testimonials found</p>}
     </div>
 
-    {formOpen && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#25291f]/55 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) closeForm(); }}><section role="dialog" aria-modal="true" aria-labelledby="testimonial-form-title" className="max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-[24px] bg-[#FFFEFA] p-5 shadow-2xl sm:p-7">
+    {formOpen && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#25291f]/55 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) closeForm(); }}><section role="dialog" aria-modal="true" aria-labelledby="testimonial-form-title" className="scrollbar-hidden max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-[24px] bg-[#FFFEFA] p-5 shadow-2xl sm:p-7">
       <div className="flex justify-between gap-4 border-b border-[#4C5534]/12 pb-4"><h2 id="testimonial-form-title" className="font-seasons text-2xl">{editingId ? "Edit testimonial" : "Add testimonial"}</h2><button type="button" disabled={saving} onClick={closeForm} className={secondaryButton}>Close</button></div>
       {notice && <p role="alert" className="mt-4 rounded-xl bg-[#f7e9e5] px-4 py-3 font-montserrat text-xs text-[#8d4a40]">{notice}</p>}
       <form onSubmit={save} className="mt-6 grid gap-4 md:grid-cols-2">

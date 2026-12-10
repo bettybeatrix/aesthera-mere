@@ -2,8 +2,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
 import PrivacySectionNav from "@/components/PrivacySectionNav";
 import { CalendarIcon } from "@/components/Icons";
 import { getPublicClinicDetails } from "@/lib/public-content";
@@ -49,7 +47,6 @@ async function PrivacyContactDetails() {
 export default function PrivacyPolicyPage() {
   return (
     <>
-      <Navbar />
 
       <main className="min-h-screen bg-[#FFFCF3] text-[#4C5534]">
         <div className="mx-auto max-w-[1200px] px-6 pb-20 pt-10 md:px-10 md:pb-28 md:pt-14">
@@ -323,7 +320,6 @@ export default function PrivacyPolicyPage() {
         </div>
       </main>
 
-      <Footer />
     </>
   );
 }

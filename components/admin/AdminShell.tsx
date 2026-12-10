@@ -1,11 +1,13 @@
 "use client";
 
 import Image from "next/image";
+import { createClient } from "@supabase/supabase-js";
 import { ChevronRightIcon } from "@/components/Icons";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode, type SVGProps } from "react";
-import AdminHeaderTools from "@/components/admin/AdminHeaderTools";
+import ConnectedAdminHeaderTools from "@/components/admin/ConnectedAdminHeaderTools";
+import { isAdminNavigationActive, moduleHref, ROLE_MODULES, ROLE_ROOTS, type AdminModule, type AdminRole } from "@/lib/admin-role-access";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
@@ -59,24 +61,39 @@ const navigationSections = [
     items: [
       { label: "Messages", href: "/admin/messages", icon: <Icon><path d="M4 4h16v12H7l-3 3Z" /></Icon> },
       { label: "Reports", href: "/admin/reports", icon: <Icon><path d="M4 19V9M10 19V5M16 19v-7M22 19V3" /></Icon> },
-      // { label: "Users & roles", href: "/admin/users", icon: peopleIcon },
+      { label: "Users & roles", href: "/admin/users", icon: peopleIcon },
       { label: "Settings", href: "/admin/settings", icon: settingsIcon },
       { label: "Audit logs", href: "/admin/audit-logs", icon: <Icon><path d="M9 12l2 2 4-4" /><path d="M12 22a10 10 0 1 0-9.5-7" /></Icon> },
     ],
   },
 ];
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+type WorkspaceRole = AdminRole;
+
+function visibleNavigation(role: WorkspaceRole) {
+  return navigationSections.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => {
+      const moduleName = item.href === "/admin" ? "overview" : item.href.slice("/admin/".length);
+      return ROLE_MODULES[role].includes(moduleName as AdminModule);
+    }).map((item) => ({
+      ...item,
+      href: moduleHref(role, (item.href === "/admin" ? "overview" : item.href.slice("/admin/".length)) as AdminModule),
+    })),
+  })).filter((section) => section.items.length > 0);
+}
+
+function SidebarContent({ onNavigate, onSignOut, role }: { onNavigate?: () => void; onSignOut: () => void; role: WorkspaceRole }) {
   const pathname = usePathname();
 
   return (
     <div className="flex h-full flex-col bg-[#29382b] text-[#f8f4eb]">
       <div className="flex h-[86px] items-center justify-between gap-3 border-b border-white/10 px-5 xl:px-7">
-        <Link href="/admin" onClick={onNavigate} className="inline-flex items-center gap-3 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+        <Link href={ROLE_ROOTS[role]} onClick={onNavigate} className="inline-flex items-center gap-3 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
           <Image src="/images/brand/logo_white.png" alt="" width={42} height={42} className="h-10 w-10 object-contain" priority />
           <span>
             <span className="font-seasons block text-[22px] leading-none tracking-[0.01em]">Aesthera Mère</span>
-            <span className="mt-1.5 block font-montserrat text-[8px] font-medium uppercase tracking-[0.28em] text-[#cdbd9f]">Admin studio</span>
+            <span className="mt-1.5 block font-montserrat text-[8px] font-medium uppercase tracking-[0.28em] text-[#cdbd9f]">{role === "superadmin" ? "Super admin studio" : role === "marketing" ? "Marketing studio" : "Admin studio"}</span>
           </span>
         </Link>
         {onNavigate && (
@@ -86,15 +103,13 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </div>
 
-      <nav aria-label="Admin navigation" className="flex-1 overflow-y-auto px-4 py-6 [scrollbar-color:rgba(216,199,167,0.45)_transparent] [scrollbar-width:thin]">
-        {navigationSections.map((section, index) => (
+      <nav aria-label="Admin navigation" className="scrollbar-hidden flex-1 overflow-y-auto px-4 py-6">
+        {visibleNavigation(role).map((section, index) => (
           <div key={section.label} className={index === 0 ? "" : "mt-6"}>
             <p className="px-3 font-montserrat text-[9px] font-semibold uppercase tracking-[0.24em] text-white/40">{section.label}</p>
             <div className="mt-2 space-y-0.5">
               {section.items.map((item) => {
-                const active = item.href.includes("#")
-                  ? false
-                  : pathname === item.href;
+                const active = isAdminNavigationActive(item.href, pathname);
                 return (
                   <Link
                     key={item.label}
@@ -118,8 +133,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#d8c7a7] font-seasons text-base font-semibold text-[#29382b]">AM</span>
             <span className="min-w-0">
-              <span className="block truncate font-montserrat text-[11px] font-semibold">Clinic administrator</span>
-              <span className="mt-0.5 block font-montserrat text-[9px] text-white/45">Clinic workspace</span>
+              <span className="block truncate font-montserrat text-[11px] font-semibold">{role === "superadmin" ? "Super admin" : role === "marketing" ? "Marketing" : "Clinic administrator"}</span>
+              <span className="mt-0.5 block font-montserrat text-[9px] text-white/45">{role === "superadmin" ? "All modules" : role === "marketing" ? "Website content" : "Clinic workspace"}</span>
             </span>
           </div>
           <Link href="/" onClick={onNavigate} className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 font-montserrat text-[10px] font-semibold uppercase tracking-[0.12em] text-[#d8c7a7] transition-colors hover:text-white">
@@ -127,19 +142,33 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             <ChevronRightIcon className="h-4 w-4" />
           </Link>
         </div>
+        <button type="button" onClick={onSignOut} className="mt-3 w-full rounded-xl border border-white/10 px-4 py-3 text-left font-montserrat text-[10px] font-semibold uppercase tracking-[0.12em] text-[#d8c7a7] transition-colors hover:bg-white/10 hover:text-white">Log out</button>
       </div>
     </div>
   );
 }
 
-export default function AdminShell({ children }: { children: ReactNode }) {
-  return <AdminWorkspaceShell>{children}</AdminWorkspaceShell>;
+export default function AdminShell({ children, role = "admin" }: { children: ReactNode; role?: WorkspaceRole }) {
+  return <AdminWorkspaceShell role={role}>{children}</AdminWorkspaceShell>;
 }
 
-function AdminWorkspaceShell({ children }: { children: ReactNode }) {
+function AdminWorkspaceShell({ children, role }: { children: ReactNode; role: WorkspaceRole }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const pathname = usePathname();
-  const bookingWorkspace = ["/admin", "/admin/appointments", "/admin/calendar", "/admin/patients"].includes(pathname);
+  const router = useRouter();
+
+  async function signOut() {
+    try {
+      if (process.env.NODE_ENV === "development") {
+        await fetch("/api/admin/dev-session", { method: "DELETE" }).catch(() => null);
+      }
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      if (url && key) await createClient(url, key).auth.signOut();
+    } finally {
+      router.replace("/");
+      router.refresh();
+    }
+  }
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -156,16 +185,16 @@ function AdminWorkspaceShell({ children }: { children: ReactNode }) {
   }, [menuOpen]);
 
   return (
-    <div className="min-h-dvh bg-[#f4f1ea] text-[#28332b]">
+    <div className="admin-shell min-h-dvh bg-[#f4f1ea] text-[#28332b]">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[252px] xl:block">
-        <SidebarContent />
+        <SidebarContent role={role} onSignOut={() => void signOut()} />
       </aside>
 
       {menuOpen && (
         <div className="fixed inset-0 z-50 xl:hidden" role="dialog" aria-modal="true" aria-label="Admin navigation">
           <button type="button" className="absolute inset-0 bg-[#172119]/55 backdrop-blur-sm" aria-label="Close admin navigation" onClick={() => setMenuOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-[min(86vw,320px)] shadow-2xl">
-            <SidebarContent onNavigate={() => setMenuOpen(false)} />
+            <SidebarContent role={role} onNavigate={() => setMenuOpen(false)} onSignOut={() => void signOut()} />
           </aside>
         </div>
       )}
@@ -177,12 +206,12 @@ function AdminWorkspaceShell({ children }: { children: ReactNode }) {
           </button>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <AdminHeaderTools />
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#344b38] font-seasons text-sm font-semibold text-white">AM</span>
+            {role !== "marketing" && <ConnectedAdminHeaderTools appointmentsHref={moduleHref(role, "appointments")} />}
+            <span className="hidden font-montserrat text-[10px] font-semibold text-[#45584a] sm:block">{role === "superadmin" ? "Super admin" : role === "marketing" ? "Marketing" : "Admin"}</span>
+            <span aria-label={`${role} profile`} className="flex h-10 w-10 items-center justify-center rounded-full bg-[#344b38] font-seasons text-sm font-semibold text-white">AM</span>
           </div>
         </header>
 
-        {bookingWorkspace && <p className="mx-5 mt-4 rounded-xl border border-[#80755F]/20 bg-[#F7F2E8] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#4C5534] sm:mx-8 lg:mx-10">The sample schedule is saved in this browser. Website booking requests appear separately in Appointments and Calendar with authorized clinic access.</p>}
         {children}
       </div>
     </div>

@@ -38,7 +38,7 @@ function PhotoStack({
         sizes={sizes}
         fetchPriority={index === 0 ? "high" : undefined}
         className={`object-cover transition-opacity ease-in-out motion-reduce:transition-none ${
-          active ? "z-10 opacity-100 duration-[1400ms]" : "opacity-0 delay-[1400ms] duration-0"
+          active ? "z-10 opacity-100 duration-[700ms]" : "opacity-0 delay-[700ms] duration-0"
         }`}
         style={{ objectPosition: photo.position }}
       />
@@ -66,7 +66,7 @@ export default function ContactHero() {
           setClinicIndex((index) => (index + 1) % clinicPhotos.length);
         }
         advanceDoctor = !advanceDoctor;
-      }, 2500);
+      }, 5500);
     }
 
     syncRotation();
@@ -83,7 +83,7 @@ export default function ContactHero() {
       <div className="relative isolate mx-auto grid max-w-[1280px] items-center gap-9 overflow-hidden rounded-[24px] bg-[#F4F1E9] px-6 py-9 sm:px-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-10 lg:px-14 lg:py-12">
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-64 -left-52 -z-10 h-80 w-[34rem] -rotate-12 rounded-[50%] border border-[#B79A61]/20" />
 
-        <div>
+        <div data-motion="text">
           <h1 id="contact-hero-title" className="font-seasons text-[clamp(2.65rem,5vw,4.7rem)] leading-[1.05] tracking-[-0.035em]">
             Let&apos;s get <em className="text-[#66734D]">in touch.</em>
           </h1>
@@ -99,7 +99,7 @@ export default function ContactHero() {
           </div>
         </div>
 
-        <div className="mx-auto w-full max-w-[600px]">
+        <div data-motion="image" className="mx-auto w-full max-w-[600px]">
           <div className="relative aspect-[1.08/1]">
             <div className="absolute left-0 top-0 z-0 h-[82%] w-[88%] overflow-hidden rounded-[24%_24px_24px_24px] border border-[#B79A61] bg-[#E9DFCC] shadow-[0_12px_28px_rgba(76,85,52,0.13)]">
               <PhotoStack photos={clinicPhotos} activeIndex={clinicIndex} sizes="(min-width: 1280px) 485px, (min-width: 1024px) 42vw, (min-width: 768px) 528px, 78vw" />

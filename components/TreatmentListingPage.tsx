@@ -1,9 +1,8 @@
 import Link from "next/link";
-import Footer from "@/components/Footer";
 import FacialCollectionTabs from "@/components/FacialCollectionTabs";
-import Navbar from "@/components/Navbar";
 import BookingTrigger from "@/components/BookingTrigger";
 import TreatmentCard from "@/components/TreatmentCard";
+import TreatmentComparison from "@/components/TreatmentComparison";
 import type { TreatmentCategory, TreatmentGroup } from "@/data/treatments";
 
 export default function TreatmentListingPage({
@@ -22,7 +21,6 @@ export default function TreatmentListingPage({
     .filter((collection) => collection.treatments.length > 0);
   return (
     <>
-      <Navbar />
       <main className="bg-[#FFFCF3] text-[#4C5534]">
         <section className="relative overflow-hidden border-b border-[#80755F]/15 px-6 py-10 md:px-10 md:py-14 lg:py-16">
           <div aria-hidden="true" className="absolute left-1/2 top-0 h-56 w-56 -translate-x-1/2 rounded-full bg-[#4F6442]/[0.05] blur-3xl" />
@@ -54,9 +52,9 @@ export default function TreatmentListingPage({
               <BookingTrigger initialTreatment={group.title} className="mt-6 inline-flex min-h-12 items-center justify-center rounded-full bg-[#4C5534] px-7 font-montserrat text-xs font-semibold text-white hover:bg-[#4F6442]">Ask About This Collection</BookingTrigger>
             </div>
           )}
+          <TreatmentComparison treatments={group.treatments} basePath={basePath} />
         </section>
       </main>
-      <Footer />
     </>
   );
 }

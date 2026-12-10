@@ -30,7 +30,7 @@ const fieldClass =
   "bg-[#FFFEFB] px-3 py-2 font-montserrat text-[13px] lg:min-h-10 " +
   "text-[#4C5534] outline-none transition-colors " +
   "placeholder:text-[#898779] " +
-  "focus:border-[#4C5534] focus:ring-1 focus:ring-[#4C5534]/15";
+  "focus:border-[#4C5534] focus:ring-2 focus:ring-[#4C5534]/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C5534]";
 
 const labelClass =
   "mb-1 block font-montserrat text-[11px] font-semibold text-[#4C5534]";
@@ -246,7 +246,7 @@ export default function BookingModal({
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/55 p-0 backdrop-blur-sm md:p-3 lg:items-center lg:p-0 xl:p-2"
+      className="booking-overlay fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/55 p-0 backdrop-blur-sm md:p-3 lg:items-center lg:p-0 xl:p-2"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -256,7 +256,7 @@ export default function BookingModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="booking-title"
-        className={`relative flex min-h-[100dvh] w-full flex-col bg-[#F6F3ED] shadow-[0_25px_80px_rgba(0,0,0,0.18)] md:min-h-0 md:rounded-[22px] ${preview || submitted ? "md:h-[540px] md:max-w-[820px]" : "md:max-w-[960px]"}`}
+        className={`booking-panel relative flex min-h-[100dvh] w-full flex-col bg-[#F6F3ED] shadow-[0_25px_80px_rgba(0,0,0,0.18)] md:min-h-0 md:rounded-[22px] ${preview || submitted ? "md:h-[540px] md:max-w-[820px]" : "md:max-w-[960px]"}`}
       >
         <button
           ref={closeRef}
@@ -353,7 +353,7 @@ export default function BookingModal({
                 <div><p className="text-[10px] uppercase text-[#80755F]">Additional Notes</p><p className="mt-1 break-words">{notes || "No additional notes provided."}</p></div>
               </div>
             </div>
-            {submitError && <p role="alert" className="mt-3 font-montserrat text-[12px] text-[#9a4d42]">{submitError}</p>}
+            {submitError && <p role="alert" className="booking-feedback mt-3 rounded-lg border border-[#9a4d42]/20 bg-[#9a4d42]/5 px-3 py-2 font-montserrat text-[12px] text-[#8a4036]">{submitError}</p>}
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
               <button type="button" onClick={() => setPreview(false)} className="min-h-11 rounded-full border border-[#C9C6B8] px-6 font-montserrat text-[12px] text-[#4C5534] hover:bg-white sm:flex-1">Back to Booking</button>
               <button type="button" disabled={submitting} onClick={() => void confirmRequest()} className="min-h-11 rounded-full bg-[#4C5534] px-6 font-montserrat text-[12px] font-medium text-white hover:bg-[#39432D] disabled:cursor-wait disabled:opacity-50 sm:flex-[1.4]">{submitting ? "Sending request…" : "Send Appointment Request"}</button>

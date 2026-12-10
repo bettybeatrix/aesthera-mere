@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import Footer from "@/components/Footer";
-import Navbar from "@/components/Navbar";
 import TreatmentSubcategoryCard from "@/components/TreatmentSubcategoryCard";
 import { getPublicTreatmentCategories } from "@/lib/public-content";
 
@@ -18,11 +16,9 @@ export default function TreatmentsPage({
 }) {
   return (
     <>
-      <Navbar />
       <Suspense fallback={<TreatmentsPageFallback />}>
         <TreatmentsContent searchParams={searchParams} />
       </Suspense>
-      <Footer />
     </>
   );
 }

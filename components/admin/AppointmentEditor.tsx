@@ -34,7 +34,7 @@ export default function AppointmentEditor({ appointment, defaultDate, onClose, o
   const legacySource = appointment?.source && !manualSources.includes(appointment.source) ? appointment.source : null;
 
   return (
-    <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto p-4" role="dialog" aria-modal="true" aria-label={editing ? "Edit appointment" : "New appointment"}>
+    <div className="scrollbar-hidden fixed inset-0 z-[70] grid place-items-center overflow-y-auto p-4" role="dialog" aria-modal="true" aria-label={editing ? "Edit appointment" : "New appointment"}>
       <button type="button" onClick={onClose} className="fixed inset-0 bg-[#172119]/55 backdrop-blur-sm" aria-label="Close appointment form" />
       <section className="relative my-5 w-full max-w-2xl rounded-[28px] bg-[#fbfaf6] p-6 shadow-2xl sm:p-7">
         <div className="flex items-start justify-between gap-4">

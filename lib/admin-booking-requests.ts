@@ -40,3 +40,7 @@ export function parseStatusChange(value: unknown): { status: BookingStatus; expe
     ? { status: update.status, expectedStatus: update.expectedStatus }
     : null;
 }
+
+/** Once scheduling exists, a confirmed request must change atomically with its appointment. */
+export const isDirectRequestTransitionAllowed = (change: { status: BookingStatus; expectedStatus: BookingStatus }) =>
+  change.expectedStatus === "pending" && change.status === "cancelled";

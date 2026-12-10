@@ -7,6 +7,7 @@ import { BookingProvider } from "@/components/BookingProvider";
 import { TreatmentsMenuProvider } from "@/components/TreatmentsMenuProvider";
 import WebsiteAssistant from "@/components/WebsiteAssistant";
 import PageTransition from "@/components/PageTransition";
+import Footer from "@/components/Footer";
 import { getPublicBookingTreatments, getPublicTreatmentNavigation } from "@/lib/public-content";
 
 const montserrat = localFont({
@@ -39,7 +40,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       data-scroll-behavior="smooth"
       className={`${montserrat.variable} ${seasons.variable} h-full antialiased`}
     >
-      <body className="min-h-screen flex flex-col"><BookingProvider treatmentOptions={treatmentOptions}><TreatmentsMenuProvider categories={treatmentNavigation}><PageTransition>{children}</PageTransition><Suspense fallback={null}><WebsiteAssistant /></Suspense></TreatmentsMenuProvider></BookingProvider></body>
+      <body className="min-h-screen flex flex-col"><BookingProvider treatmentOptions={treatmentOptions}><TreatmentsMenuProvider categories={treatmentNavigation}><PageTransition footer={<Footer />}>{children}</PageTransition><Suspense fallback={null}><WebsiteAssistant /></Suspense></TreatmentsMenuProvider></BookingProvider></body>
     </html>
   );
 }

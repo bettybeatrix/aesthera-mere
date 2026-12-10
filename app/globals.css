@@ -177,11 +177,11 @@ body > main {
 }
 
 .hero-ken-burns-active {
-  animation: heroKenBurns 7s cubic-bezier(0.24, 0.55, 0.35, 1) forwards;
+  animation: heroKenBurns 6.5s cubic-bezier(0.24, 0.55, 0.35, 1) forwards;
 }
 
 .hero-intro-actions {
-  animation: heroIntroReveal 750ms var(--ease-snap) 460ms both;
+  animation: heroIntroReveal 500ms var(--ease-snap) 220ms both;
 }
 
 .hero-title-mask {
@@ -193,11 +193,11 @@ body > main {
 
 .hero-title-line {
   display: block;
-  animation: heroLineReveal 950ms var(--ease-editorial) 80ms both;
+  animation: heroLineReveal 620ms var(--ease-editorial) 40ms both;
 }
 
 .hero-title-line-delayed {
-  animation-delay: 200ms;
+  animation-delay: 130ms;
 }
 
 @keyframes publicTitleReveal {
@@ -213,7 +213,7 @@ body > main {
 
 /* Animate only the arriving public page content. The navigation and assistant stay still. */
 .public-route-enter {
-  animation: publicRouteEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: publicRouteEnter 260ms var(--ease-editorial) both;
 }
 
 @keyframes publicRouteEnter {
@@ -239,7 +239,7 @@ body > main {
 }
 
 .public-route-inner main h1 {
-  animation: publicTitleReveal 950ms var(--ease-editorial) 80ms both;
+  animation: publicTitleReveal 500ms var(--ease-editorial) 30ms both;
 }
 
 .faq-hero-display {
@@ -255,7 +255,7 @@ body > main {
   color: rgb(76 85 52 / 0.065);
   letter-spacing: -0.055em;
   user-select: none;
-  animation: faqHeroWatermark 1100ms var(--ease-editorial) 160ms both;
+  animation: faqHeroWatermark 520ms var(--ease-editorial) 100ms both;
 }
 
 @keyframes faqHeroWatermark {
@@ -298,8 +298,8 @@ body > main {
   grid-template-rows: 0fr;
   opacity: 0;
   transition:
-    grid-template-rows 380ms var(--ease-interactive),
-    opacity 300ms ease 60ms;
+    grid-template-rows 280ms var(--ease-interactive),
+    opacity 220ms ease 40ms;
 }
 
 .faq-answer-grid[data-open="true"] {
@@ -359,19 +359,19 @@ body > main {
   border: 1px solid rgb(79 100 66 / 0.12);
   box-shadow: 0 8px 30px rgb(30 58 42 / 0.055);
   transition:
-    transform 500ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 500ms ease,
-    box-shadow 500ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 240ms var(--ease-interactive),
+    border-color 240ms ease,
+    box-shadow 240ms var(--ease-interactive);
 }
 
 .luxury-card:hover {
-  transform: translateY(-6px);
+  transform: translateY(-3px);
   border-color: rgb(179 149 82 / 0.34);
   box-shadow: 0 24px 55px -24px rgb(30 58 42 / 0.3);
 }
 
 .luxury-image {
-  transition: transform 1100ms var(--ease-snap);
+  transition: transform 500ms var(--ease-snap);
 }
 
 .group:hover .luxury-image {
@@ -381,15 +381,15 @@ body > main {
 .luxury-button {
   box-shadow: 0 8px 24px -12px rgb(30 58 42 / 0.55);
   transition:
-    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 300ms ease,
-    border-color 300ms ease,
-    color 300ms ease,
-    box-shadow 300ms ease;
+    transform 200ms var(--ease-interactive),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    box-shadow 200ms ease;
 }
 
 .luxury-button:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   box-shadow: 0 14px 30px -12px rgb(30 58 42 / 0.52);
 }
 
@@ -405,6 +405,61 @@ body > main {
 .home-hero-overlay {
   background: linear-gradient(90deg, #F6F3ED 0%, #F6F3ED 12%, transparent 66%);
 }
+
+/* Shared interaction rhythm for the public pages and isolated admin shell. */
+.public-route-shell button,
+.public-route-shell a,
+.admin-shell button,
+.admin-shell a {
+  -webkit-tap-highlight-color: transparent;
+}
+.public-route-shell button:active,
+.public-route-shell a:active,
+.admin-shell button:active {
+  scale: 0.985;
+}
+.public-route-shell input:focus-visible,
+.public-route-shell textarea:focus-visible,
+.public-route-shell select:focus-visible,
+.admin-shell input:focus-visible,
+.admin-shell textarea:focus-visible,
+.admin-shell select:focus-visible {
+  outline: 2px solid #4c5534;
+  outline-offset: 2px;
+}
+.assistant-panel {
+  transform-origin: bottom right;
+  transition: opacity 220ms var(--ease-editorial), transform 220ms var(--ease-editorial), visibility 220ms;
+}
+.assistant-panel[data-open="false"] {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+  visibility: hidden;
+  pointer-events: none;
+}
+.assistant-panel[data-open="true"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  visibility: visible;
+}
+.assistant-message { animation: assistantMessageIn 220ms var(--ease-editorial) both; }
+@keyframes assistantMessageIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.booking-overlay { animation: bookingOverlayIn 180ms ease-out both; }
+.booking-panel { animation: bookingPanelIn 280ms var(--ease-editorial) both; }
+.booking-feedback, .comparison-card { animation: bookingPanelIn 260ms var(--ease-editorial) both; }
+@keyframes bookingOverlayIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bookingPanelIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.admin-shell nav a { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease; }
+.admin-shell main { animation: bookingPanelIn 240ms var(--ease-editorial) both; }
 section[id] { scroll-margin-top: 7rem; }
 a:focus-visible, button:focus-visible {
   outline: 2px solid currentColor;

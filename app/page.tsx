@@ -1,5 +1,4 @@
 
-import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
 import MeetOurDoctors from "@/components/MeetOurDoctors";
 import Treatments from "@/components/Treatments";
@@ -8,7 +7,6 @@ import Testimonials from "@/components/Testimonials";
 import About from "@/components/About";
 import Promos from "@/components/Promos";
 import Consultation from "@/components/Consultation";
-import Footer from "@/components/Footer";
 import { getHomeDoctors, getHomePromotions, getHomeResults, getPublicTestimonials, getPublicTreatmentCategories } from "@/lib/public-content";
 import { Suspense } from "react";
 import { getContentEntries, publishedContent } from "@/lib/site-content";
@@ -42,7 +40,6 @@ export default async function Home() {
   const treatments = await getPublicTreatmentCategories();
   return (
     <>
-      <Navbar />
 
       <main id="top">
         {/* 1. Hero */}
@@ -85,7 +82,6 @@ export default async function Home() {
       </main>
 
       {/* 9. Footer */}
-      <Footer />
     </>
   );
 }

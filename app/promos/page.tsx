@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
 import Consultation from "@/components/Consultation";
 import PromoHeroSlideshow from "./PromoHeroSlideshow";
 import PromosList from "./PromosList";
@@ -19,7 +17,6 @@ export const metadata: Metadata = {
 export default function PromosPage() {
   return (
     <>
-      <Navbar />
 
       <main className="bg-[#FFFCF3] text-[#4C5534]">
         <Suspense fallback={null}><PromosHero /></Suspense>
@@ -28,7 +25,6 @@ export default function PromosPage() {
         </Suspense>
       </main>
 
-      <Footer />
     </>
   );
 }

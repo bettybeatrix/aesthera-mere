@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
 import { ChevronRightIcon } from "@/components/Icons";
 import { getContentEntries, publishedContent } from "@/lib/site-content";
 import { getPublicClinicDetails } from "@/lib/public-content";
 import { Suspense } from "react";
+import PublicPageFallback from "@/components/PublicPageFallback";
 
 export const metadata: Metadata = {
   title: "About Aesthera Mère | Our Story, Philosophy & Clinic",
@@ -63,7 +62,7 @@ const values = [
 ];
 
 export default function AboutPage() {
-  return <Suspense fallback={<div className="min-h-screen bg-[#FFFCF3]" aria-label="Loading About page" />}><AboutContent /></Suspense>;
+  return <Suspense fallback={<PublicPageFallback label="About page" />}><AboutContent /></Suspense>;
 }
 
 async function AboutContent() {
@@ -72,7 +71,6 @@ async function AboutContent() {
   const storyParagraphs = body("about-story").split(/\n\s*\n/).filter(Boolean);
   return (
     <>
-      <Navbar />
       <main className="overflow-hidden bg-[#FFFCF3] text-[#4C5534]">
         <section className="relative border-b border-[#80755F]/15">
           <div className="mx-auto grid max-w-[1280px] items-end gap-10 px-6 pb-12 pt-14 md:px-10 md:pb-16 md:pt-20 lg:grid-cols-[1.1fr_0.9fr]">
@@ -263,7 +261,6 @@ async function AboutContent() {
         </section>
 
       </main>
-      <Footer />
     </>
   );
 }
