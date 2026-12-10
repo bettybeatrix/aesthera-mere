@@ -31,7 +31,7 @@ export type PatientInput = {
 };
 
 export const PATIENT_COLUMNS = "id,name,phone,email,birthday,status,source,notes,created_at,updated_at";
-export const PATIENT_ID_PATTERN = /^PAT-[A-Z0-9]{6}$/;
+export const PATIENT_ID_PATTERN = /^PAT-[A-Z0-9]{4,6}$/;
 export const APPOINTMENT_ID_PATTERN = /^APT-[A-Z0-9-]{3,40}$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 

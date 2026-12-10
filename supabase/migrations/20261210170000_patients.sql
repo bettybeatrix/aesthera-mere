@@ -1,5 +1,5 @@
 create table if not exists public.patients (
-  id text primary key check (id ~ '^PAT-[A-Z0-9]{6}$'),
+  id text primary key check (id ~ '^PAT-[A-Z0-9]{4,6}$'),
   name text not null check (char_length(name) between 1 and 160),
   phone text not null default '' check (char_length(phone) <= 32),
   email text not null default '' check (char_length(email) <= 254),
