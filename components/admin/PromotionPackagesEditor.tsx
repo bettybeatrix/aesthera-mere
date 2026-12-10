@@ -91,7 +91,7 @@ export default function PromotionPackagesEditor({ initialMenu }: { initialMenu: 
         <div>
           <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">Public Promotions page</p>
           <h2 id="admin-packages-title" className="font-seasons mt-2 text-2xl text-[#4C5534]">Official Treatment Packages</h2>
-          <p className="mt-2 font-montserrat text-xs text-[#80755F]">Edit the package categories, treatments, session counts, and prices shown below the offer cards. Savings are calculated automatically.</p>
+          <p className="mt-2 font-montserrat text-xs text-[#80755F]">Savings are calculated automatically.</p>
         </div>
         <button type="button" onClick={save} disabled={!dirty || saving} className="min-h-11 rounded-full bg-[#4C5534] px-6 font-montserrat text-[9px] font-semibold uppercase tracking-[0.08em] text-white disabled:opacity-50">{saving ? "Saving…" : "Save packages"}</button>
       </div>

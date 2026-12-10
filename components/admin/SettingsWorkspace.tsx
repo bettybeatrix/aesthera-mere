@@ -84,11 +84,11 @@ export default function SettingsWorkspace({ initialEntries }: Props) {
     } finally { setSaving(false); }
   }
 
-  function section(name: string, heading: string, description: string) {
+  function section(name: string, heading: string, description?: string) {
     return <section className="rounded-[24px] border border-[#334b39]/10 bg-white/80 p-5 sm:p-7">
       <h2 className="font-seasons text-2xl text-[#2e4433]">{heading}</h2>
-      <p className="mt-1 font-montserrat text-[10px] leading-5 text-[#667068]">{description}</p>
-      <div className="mt-6 grid gap-5 md:grid-cols-2">
+      {description && <p className="mt-1 font-montserrat text-[10px] leading-5 text-[#667068]">{description}</p>}
+      <div className={`${description ? "mt-6" : "mt-4"} grid gap-5 md:grid-cols-2`}>
         {fields.filter((field) => field.section === name).map((field) =>
           <label key={field.id} className={`${labelClass} ${field.multiline ? "md:col-span-2" : ""}`}>
             {field.label}
@@ -101,11 +101,11 @@ export default function SettingsWorkspace({ initialEntries }: Props) {
   }
 
   return <main className="px-5 pb-16 pt-7 sm:px-8 lg:px-10 lg:pt-10"><div className="mx-auto max-w-[1200px]">
-    <header><p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a8079]">Administration</p><h1 className="font-seasons mt-3 text-[clamp(2.4rem,4vw,3.7rem)] leading-none text-[#2e4433]">Settings</h1><p className="mt-3 max-w-2xl font-montserrat text-xs leading-6 text-[#667068]">These details appear on the public Contact page, footer, and consultation sections. Changes also update the website assistant.</p></header>
+    <header><p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a8079]">Administration</p><h1 className="font-seasons mt-3 text-[clamp(2.4rem,4vw,3.7rem)] leading-none text-[#2e4433]">Settings</h1></header>
     <form onSubmit={save} className="mt-8 space-y-5">
-      {section("details", "Clinic details", "The address and phone number shown to visitors.")}
+      {section("details", "Clinic details")}
       {section("hours", "Opening hours", "Keep the days and times in the same format used on the public website.")}
-      {section("social", "Social media", "Links shown on the website and in the assistant’s contact answer.")}
+      {section("social", "Social media")}
       {notice && <p role="status" className="rounded-xl bg-[#e8eee6] px-4 py-3 font-montserrat text-[10px] text-[#405745]">{notice}</p>}
       <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={!dirty || saving} onClick={() => { setValues(saved); setNotice(""); }} className="min-h-11 rounded-full border border-[#334b39]/15 px-5 font-montserrat text-[9px] font-bold uppercase text-[#536057] disabled:opacity-40">Discard changes</button><button type="submit" disabled={!dirty || saving} className="min-h-11 rounded-full bg-[#344c38] px-6 font-montserrat text-[9px] font-bold uppercase text-white disabled:opacity-40">{saving ? "Saving…" : "Save settings"}</button></div>
     </form>

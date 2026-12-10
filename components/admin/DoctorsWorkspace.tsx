@@ -338,7 +338,6 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
                 </div>
                 <button type="button" onClick={closeForm} className="font-montserrat text-[9px] font-bold uppercase text-[#4f6442]">Close</button>
               </div>
-              <p className="mt-3 font-montserrat text-[10px] leading-5 text-[#80755f]">Save doctor details and images to Supabase to update the public website.</p>
   
               <form onSubmit={saveDoctor} className="mt-5 space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">

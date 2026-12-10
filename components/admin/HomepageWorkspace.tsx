@@ -104,7 +104,6 @@ export default function HomepageWorkspace({ initialSettings }: { initialSettings
         <div>
           <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a8079]">Website management</p>
           <h1 className="font-seasons mt-3 text-[clamp(2.4rem,4vw,3.7rem)] leading-none text-[#2e4433]">Homepage</h1>
-          <p className="mt-3 max-w-2xl font-montserrat text-xs leading-6 text-[#667068]">Add, replace, reorder, or remove the hero pictures shown at the top of the public website. Desktop and mobile use separate slides.</p>
         </div>
         <Link href="/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-full border border-[#334b39]/20 px-5 font-montserrat text-[9px] font-bold uppercase text-[#405745]">View homepage</Link>
       </header>

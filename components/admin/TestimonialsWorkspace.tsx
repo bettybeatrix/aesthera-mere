@@ -86,7 +86,6 @@ export default function TestimonialsWorkspace({ initialTestimonials }: { initial
     <header className="border-b border-[#80755F]/15 bg-[#F1EBDD] px-6 py-7 md:px-10"><div className="mx-auto max-w-[1280px]">
       <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">Website management</p>
       <h1 className="mt-2 font-seasons text-[clamp(2.2rem,4vw,3.2rem)] leading-none">Testimonials</h1>
-      <p className="mt-3 font-montserrat text-xs text-[#80755F]">Approved testimonials appear on the homepage. Changes are saved to Supabase.</p>
     </div></header>
     <div className="mx-auto max-w-[1280px] px-6 pt-7 md:px-10">
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Testimonial summary">
