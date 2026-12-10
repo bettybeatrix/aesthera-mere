@@ -5,7 +5,7 @@ import type { ReportAppointmentStatus } from "@/types/clinic";
 import type { ReportBooking } from "@/lib/overview-reports";
 
 type ReportStatus = ReportAppointmentStatus;
-type Dimension = "Treatment" | "Doctor" | "Source";
+type Dimension = "Treatment" | "Doctor" | "Appointment type";
 type DateRange = "30 days" | "90 days" | "All time";
 type ExportFormat = "excel" | "pdf";
 type Appointment = {
@@ -16,15 +16,15 @@ type Appointment = {
   client: string;
   treatment: string;
   doctor: string;
-  source: string;
+  appointmentType: string;
   status: ReportStatus;
 };
 type Group = { label: string; count: number };
 type Props = { bookings: ReportBooking[]; sourceAvailable: boolean };
 
 const PAGE_SIZE = 8;
-const dimensions: Dimension[] = ["Treatment", "Doctor", "Source"];
-const statuses = ["All statuses", "Pending", "Confirmed", "Completed", "Cancelled", "No-show", "Other"] as const;
+const dimensions: Dimension[] = ["Treatment", "Doctor", "Appointment type"];
+const statuses = ["All statuses", "Pending", "Confirmed", "Completed", "Cancelled"] as const;
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const inputClass = "min-h-11 w-full rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3.5 font-montserrat text-[10px] text-[#354239] outline-none transition-colors duration-200 focus:border-[#344b38]/35 focus:ring-3 focus:ring-[#344b38]/8";
 
@@ -86,7 +86,7 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
     client: "Patient details protected",
     treatment: booking.treatment,
     doctor: booking.doctor,
-    source: "Website booking",
+    appointmentType: booking.appointmentType,
     status: booking.status,
   })));
   const [hydrated] = useState(true);
@@ -121,7 +121,7 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
         appointment.client,
         appointment.treatment,
         appointment.doctor,
-        appointment.source,
+        appointment.appointmentType,
       ].some((value) => value.toLowerCase().includes(normalizedQuery));
       const matchesStatus = status === "All statuses" || appointment.status === status;
       return matchesQuery && matchesStatus;
@@ -129,7 +129,7 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
   }, [periodAppointments, query, status]);
 
   const breakdown = useMemo(() => {
-    const field = dimension.toLowerCase() as "treatment" | "doctor" | "source";
+    const field = dimension === "Appointment type" ? "appointmentType" : dimension.toLowerCase() as "treatment" | "doctor";
     return groupBy(periodAppointments, (appointment) => appointment[field]);
   }, [dimension, periodAppointments]);
 
@@ -151,7 +151,6 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
   ), [periodAppointments]);
 
   const cancelledCount = periodAppointments.filter((appointment) => appointment.status === "Cancelled").length;
-  const noShowCount = periodAppointments.filter((appointment) => appointment.status === "No-show").length;
   const completedCount = periodAppointments.filter((appointment) => appointment.status === "Completed").length;
   const pageCount = Math.max(1, Math.ceil(filteredAppointments.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -169,15 +168,14 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
       return;
     }
 
-    const columns = ["Booking ID", "Date", "Time", "Patient", "Treatment", "Doctor", "Source", "Status"];
+    const columns = ["Booking ID", "Date", "Time", "Treatment", "Doctor", "Appointment type", "Status"];
     const rows = filteredAppointments.map((appointment) => [
       appointment.id,
       appointment.date ?? "Date not recorded",
       appointment.time,
-      appointment.client,
       appointment.treatment,
       appointment.doctor,
-      appointment.source,
+      appointment.appointmentType,
       appointment.status,
     ]);
     const csv = [columns, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
@@ -245,7 +243,6 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
         ["Bookings", String(periodAppointments.length)],
         ["Completed", String(completedCount)],
         ["Cancellations", String(cancelledCount)],
-        ["No-shows", String(noShowCount)],
       ];
       const gap = 4;
       const cardWidth = (contentWidth - gap * (summary.length - 1)) / summary.length;
@@ -268,12 +265,12 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
       addSection(`Bookings by ${dimension}`, breakdown.map((item) => `${item.label}: ${item.count}`));
       addSection("Busiest days", weekdayBreakdown.map((item) => `${item.label}: ${item.count}`));
       addSection("Busiest times", timeBreakdown.length ? timeBreakdown.map((item) => `${item.label}: ${item.count}`) : ["No booking times available."]);
-      addSection("Cancellations and no-shows", [`Cancelled: ${cancelledCount}`, `No-show: ${noShowCount}`]);
+      addSection("Cancellations", [`Cancelled: ${cancelledCount}`]);
       addSection("Booking details", filteredAppointments.length
         ? filteredAppointments.map((appointment) => [
           `${appointment.id} | ${formatDate(appointment.date)}${appointment.dateAssumed ? " *" : ""} | ${formatTime(appointment.time)} | ${appointment.status}`,
-          `Patient: ${appointment.client} | Treatment: ${appointment.treatment}`,
-          `Doctor: ${appointment.doctor} | Source: ${appointment.source}`,
+          `Treatment: ${appointment.treatment} | Appointment type: ${appointment.appointmentType}`,
+          `Doctor: ${appointment.doctor}`,
         ].join("\n"))
         : ["No bookings match these filters."]);
       if (filteredAppointments.some((appointment) => appointment.dateAssumed)) {
@@ -332,11 +329,10 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
 
         {!sourceAvailable && <p role="status" className="mt-5 rounded-2xl border border-[#b89a6d]/20 bg-[#f3eadb] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#796341]">Database reporting is not configured in this preview. No sample booking data is being displayed.</p>}
 
-        <section aria-label="Booking summary" className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <section aria-label="Booking summary" className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-3">
           <SummaryCard value={periodAppointments.length} label="Bookings" />
           <SummaryCard value={completedCount} label="Completed" />
           <SummaryCard value={cancelledCount} label="Cancellations" accent />
-          <SummaryCard value={noShowCount} label="No-shows" accent />
         </section>
 
         <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)]">
@@ -367,10 +363,9 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
 
           <article className="rounded-[24px] border border-[#334b39]/10 bg-[#344b38] p-5 text-white shadow-[0_18px_45px_-28px_rgba(30,55,35,0.65)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_22px_48px_-27px_rgba(30,55,35,0.7)] sm:p-6">
             <p className="font-montserrat text-[8px] font-bold uppercase tracking-[0.15em] text-white/45">Attendance</p>
-            <h2 className="font-seasons mt-2 text-[25px] leading-none">Cancellations &amp; no-shows</h2>
+            <h2 className="font-seasons mt-2 text-[25px] leading-none">Cancellations</h2>
             <div className="mt-6 grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-white/[0.07] p-4 transition-colors duration-200 hover:bg-white/[0.11]"><p className="font-seasons text-3xl text-[#e2cfad]">{cancelledCount}</p><p className="mt-2 font-montserrat text-[8px] font-semibold uppercase tracking-[0.1em] text-white/60">Cancelled</p></div>
-              <div className="rounded-2xl bg-white/[0.07] p-4 transition-colors duration-200 hover:bg-white/[0.11]"><p className="font-seasons text-3xl text-[#e2cfad]">{noShowCount}</p><p className="mt-2 font-montserrat text-[8px] font-semibold uppercase tracking-[0.1em] text-white/60">No-show</p></div>
             </div>
           </article>
         </section>
@@ -412,7 +407,7 @@ export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
                 <td className="px-5 py-4 font-montserrat text-[9px] font-semibold text-[#435046]">{appointment.client}<span className="mt-1 block font-normal text-[8px] text-[#92978f]">{appointment.id}</span></td>
                 <td className="px-5 py-4 font-montserrat text-[9px] text-[#606c62]">{appointment.treatment}</td>
                 <td className="px-5 py-4 font-montserrat text-[9px] text-[#606c62]">{appointment.doctor}</td>
-                <td className="px-5 py-4 font-montserrat text-[9px] text-[#606c62]">{appointment.source}</td>
+                <td className="px-5 py-4 font-montserrat text-[9px] text-[#606c62]">{appointment.appointmentType}</td>
                 <td className="px-5 py-4"><StatusBadge status={appointment.status} /></td>
               </tr>)}</tbody>
             </table>
