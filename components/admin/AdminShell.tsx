@@ -45,6 +45,7 @@ const navigationSections = [
   {
     label: "Website", 
     items: [
+      { label: "Homepage", href: "/admin/homepage", icon: <Icon><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" /></Icon> },
       { label: "Doctors", href: "/admin/doctors", icon: peopleIcon },
       { label: "Treatments", href: "/admin/treatments", icon: <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v10M7 12h10" /></Icon> },
       { label: "Promotions", href: "/admin/promotions", icon: <Icon><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7M2 7h20v5H2zM12 7v14" /></Icon> },

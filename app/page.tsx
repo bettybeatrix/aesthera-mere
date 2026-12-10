@@ -12,6 +12,11 @@ import Footer from "@/components/Footer";
 import { getHomeDoctors, getHomePromotions, getHomeResults, getPublicTestimonials, getPublicTreatmentCategories } from "@/lib/public-content";
 import { Suspense } from "react";
 import { getContentEntries, publishedContent } from "@/lib/site-content";
+import { getHomepageHero } from "@/lib/homepage-hero";
+
+async function HomeHero() {
+  return <Hero settings={await getHomepageHero()} />;
+}
 
 async function HomeDoctors() {
   const doctors = await getHomeDoctors();
@@ -46,7 +51,9 @@ export default async function Home() {
 
       <main id="top">
         {/* 1. Hero */}
-        <Hero />
+        <Suspense fallback={<div className="min-h-[650px] bg-[#4C5534] lg:min-h-[730px]" aria-label="Loading homepage hero" />}>
+          <HomeHero />
+        </Suspense>
 
         {/* 2. Meet Our Doctors */}
         <Suspense fallback={<div className="min-h-[520px] bg-[#FFFCF3]" aria-label="Loading doctors" />}>
