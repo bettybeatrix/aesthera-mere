@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { ReportAppointmentStatus } from "@/types/clinic";
-import { APPOINTMENTS_CHANGE_EVENT, listAppointmentRecords } from "@/lib/appointment-data";
+import type { ReportBooking } from "@/lib/overview-reports";
 
 type ReportStatus = ReportAppointmentStatus;
 type Dimension = "Treatment" | "Doctor" | "Source";
@@ -20,59 +20,13 @@ type Appointment = {
   status: ReportStatus;
 };
 type Group = { label: string; count: number };
+type Props = { bookings: ReportBooking[]; sourceAvailable: boolean };
 
 const PAGE_SIZE = 8;
 const dimensions: Dimension[] = ["Treatment", "Doctor", "Source"];
 const statuses = ["All statuses", "Pending", "Confirmed", "Completed", "Cancelled", "No-show", "Other"] as const;
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const inputClass = "min-h-11 w-full rounded-xl border border-[#334b39]/10 bg-[#f7f6f1] px-3.5 font-montserrat text-[10px] text-[#354239] outline-none transition-colors duration-200 focus:border-[#344b38]/35 focus:ring-3 focus:ring-[#344b38]/8";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function stringValue(value: unknown, fallback: string) {
-  return typeof value === "string" && value.trim() ? value.trim() : fallback;
-}
-
-function normalizeStatus(value: unknown): ReportStatus {
-  if (typeof value !== "string") return "Other";
-  const status = value.trim().toLowerCase();
-  if (status === "pending") return "Pending";
-  if (status === "confirmed") return "Confirmed";
-  if (status === "completed") return "Completed";
-  if (status === "cancelled" || status === "canceled") return "Cancelled";
-  if (status === "no-show" || status === "no show" || status === "noshow") return "No-show";
-  return "Other";
-}
-
-function normalizeAppointment(value: unknown, index: number, today: string): Appointment | null {
-  if (!isRecord(value)) return null;
-  const date = typeof value.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.date)
-    ? value.date
-    : value.date == null ? today : null;
-  const dateAssumed = value.date == null;
-  const time = typeof value.time === "string" && /^\d{2}:\d{2}$/.test(value.time) ? value.time : "—";
-  return {
-    id: stringValue(value.id, `Booking ${index + 1}`),
-    date,
-    dateAssumed,
-    time,
-    client: stringValue(value.client, stringValue(value.patient, "Patient not recorded")),
-    treatment: stringValue(value.treatment, "Treatment not recorded"),
-    doctor: stringValue(value.doctor, "Doctor not recorded"),
-    source: stringValue(value.source, "Not recorded"),
-    status: normalizeStatus(value.status),
-  };
-}
-
-async function readAppointments(today: string) {
-  const parsed = await listAppointmentRecords();
-  if (!parsed) return { appointments: [] as Appointment[], skipped: 0 };
-  const normalized = parsed.map((item, index) => normalizeAppointment(item, index, today));
-  const appointments = normalized.filter((item): item is Appointment => item !== null);
-  return { appointments, skipped: normalized.length - appointments.length };
-}
 
 function manilaToday() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
@@ -123,12 +77,20 @@ function pdfText(value: string) {
     .replace(/[^\x20-\x7E]/g, "?");
 }
 
-export default function ReportsWorkspace() {
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [hydrated, setHydrated] = useState(false);
-  const [today, setToday] = useState("");
-  const [storageError, setStorageError] = useState("");
-  const [skippedCount, setSkippedCount] = useState(0);
+export default function ReportsWorkspace({ bookings, sourceAvailable }: Props) {
+  const [appointments] = useState<Appointment[]>(() => bookings.map((booking) => ({
+    id: booking.id,
+    date: booking.date,
+    dateAssumed: false,
+    time: booking.time,
+    client: "Patient details protected",
+    treatment: booking.treatment,
+    doctor: booking.doctor,
+    source: "Website booking",
+    status: booking.status,
+  })));
+  const [hydrated] = useState(true);
+  const [today] = useState(manilaToday);
   const [range, setRange] = useState<DateRange>("30 days");
   const [exportFormat, setExportFormat] = useState<ExportFormat>("excel");
   const [dimension, setDimension] = useState<Dimension>("Treatment");
@@ -369,7 +331,7 @@ export default function ReportsWorkspace() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-montserrat text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a8079]">Clinic operations</p>
-              <span className="rounded-full bg-[#e8eee6] px-2.5 py-1 font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#56715b]">Browser-saved data</span>
+              <span className="rounded-full bg-[#e8eee6] px-2.5 py-1 font-montserrat text-[8px] font-bold uppercase tracking-[0.1em] text-[#56715b]">{sourceAvailable ? "Database records" : "Database not configured"}</span>
             </div>
             <h1 className="font-seasons mt-3 text-[clamp(2.4rem,4vw,3.7rem)] leading-none tracking-[-0.025em] text-[#2e4433]">Reports</h1>
           </div>
@@ -396,8 +358,7 @@ export default function ReportsWorkspace() {
           </div>
         </header>
 
-        {storageError && <p role="alert" className="mt-5 rounded-2xl border border-[#a76858]/20 bg-[#f4e8e3] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#805247]">Reports could not read this browser’s saved appointments: {storageError}</p>}
-        {!storageError && skippedCount > 0 && <p role="status" className="mt-5 rounded-2xl border border-[#b89a6d]/20 bg-[#f3eadb] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#796341]">{skippedCount} malformed booking record{skippedCount === 1 ? " was" : "s were"} skipped.</p>}
+        {!sourceAvailable && <p role="status" className="mt-5 rounded-2xl border border-[#b89a6d]/20 bg-[#f3eadb] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#796341]">Database reporting is not configured in this preview. No sample booking data is being displayed.</p>}
 
         <section aria-label="Booking summary" className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <SummaryCard value={periodAppointments.length} label="Bookings" />
@@ -464,7 +425,7 @@ export default function ReportsWorkspace() {
             <div><p className="font-montserrat text-[8px] font-bold uppercase tracking-[0.15em] text-[#92978f]">Booking records</p><h2 className="font-seasons mt-2 text-[25px] leading-none text-[#2e4433]">Report details</h2><p className="mt-2 font-montserrat text-[8px] text-[#899089]">{filteredAppointments.length} matching booking{filteredAppointments.length === 1 ? "" : "s"}</p></div>
             <div className="grid gap-2 sm:grid-cols-[minmax(180px,1fr)_160px]">
               <label className="sr-only" htmlFor="report-search">Search booking reports</label>
-              <input id="report-search" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Search patient, treatment, source…" className={inputClass} />
+              <input id="report-search" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Search booking ID, treatment, or doctor…" className={inputClass} />
               <label className="sr-only" htmlFor="report-status">Filter booking reports by status</label>
               <select id="report-status" value={status} onChange={(event) => { setStatus(event.target.value as (typeof statuses)[number]); setPage(1); }} className={inputClass}>{statuses.map((item) => <option key={item}>{item}</option>)}</select>
             </div>
@@ -483,7 +444,7 @@ export default function ReportsWorkspace() {
                 <td className="px-5 py-4"><StatusBadge status={appointment.status} /></td>
               </tr>)}</tbody>
             </table>
-          </div> : <EmptyReport message={hydrated ? "No bookings match these filters." : "Loading saved bookings…"} />}
+          </div> : <EmptyReport message={hydrated ? "No database booking records match these filters." : "Loading booking records…"} />}
           <div className="flex flex-col gap-3 border-t border-[#334b39]/8 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div className="font-montserrat text-[8px] text-[#899089]">
               <p>{filteredAppointments.length ? `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${Math.min(currentPage * PAGE_SIZE, filteredAppointments.length)} of ${filteredAppointments.length}` : "No results to display"}</p>
