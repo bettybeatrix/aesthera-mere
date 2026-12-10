@@ -21,6 +21,7 @@ export type AppointmentRecord = AppointmentCore & {
   phone: string;
   email: string;
   note: string;
+  consultationType?: "in-clinic" | "online";
   endTime?: string;
 };
 

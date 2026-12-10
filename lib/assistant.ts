@@ -1,8 +1,7 @@
-import { FAQ_ITEMS } from "@/app/faq/faqData";
-import { treatmentCategories } from "@/data/treatments";
-import { initialContentEntries } from "@/data/content";
-import { getPricingTables, getPromos } from "@/lib/promos";
+import type { TreatmentCategory } from "@/data/treatments";
+import { getContentEntries } from "@/lib/site-content";
 import { getDoctorProfiles } from "@/lib/doctors";
+import { getPublicClinicDetails, getPublicFAQs, getPublicPromotions, getPublicResults, getPublicTreatmentCategories } from "@/lib/public-content";
 import {
   asksAvailabilityQuestion,
   asksDoctorAvailability,
@@ -10,12 +9,18 @@ import {
   doctorAvailabilityMessage,
   doctorFromQuestion,
   doctorReferenceFromQuestion,
+  isDoctorScheduleFollowUp,
   requestedWeekdays,
+  unavailableDoctorScheduleFollowUp,
   unknownDoctorAvailabilityMessage,
   unknownDoctorMessage,
 } from "@/lib/assistant-availability";
 import type { DoctorProfile } from "@/types/doctor";
-import { buildTreatmentAliases, buildTreatmentAnswer, buildTreatmentPriceBlock, normalizeSearchText, treatmentMatchScore } from "@/lib/assistant-content";
+import { buildTreatmentAliases, buildTreatmentAnswer, buildTreatmentPriceBlock, containsTreatmentPhrase, normalizeSearchText, treatmentMatchScore, treatmentQuestionIntent, unconfirmedTreatmentDetail, type TreatmentKnowledge, type UnconfirmedTreatmentDetail } from "@/lib/assistant-content";
+import { readAssistantContext, writeAssistantContext, type AssistantContext, type AssistantStage } from "@/lib/assistant-context";
+import { catalogPage } from "@/lib/assistant-catalog";
+import { isRepeatRequest, isStandaloneTreatmentName, resolveTreatmentChoice } from "@/lib/assistant-dialogue";
+import { generateGroundedReply, groundedGenerationEnabled, shouldGenerateGroundedReply, type GroundedFact } from "@/lib/assistant-grounding";
 import {
   asksAssistantIdentity,
   asksClinicLocation,
@@ -23,11 +28,12 @@ import {
   asksDoctorProfile,
   asksGeneralPriceList,
   asksPromotionOverview,
+  asksTreatmentOverview,
   classifyPriorityIntent,
+  conversationLanguage,
   isAmbiguousQuestion,
   isBookingIntent,
   isContextFollowUp,
-  languageFor,
   normalizeAssistantText,
   type AssistantLanguage,
 } from "@/lib/assistant-policy";
@@ -39,50 +45,56 @@ export type AssistantReply = {
   mode: "website" | "gemini";
   contextId?: string;
 };
+type AssistantCoreReply = AssistantReply & { stage?: AssistantStage };
 
 type Entry = { id: string; question: string; answer: string; href: string; aliases?: string[] };
 
-const archivedPromoIds = new Set([
-  "ultraformer-mpt",
-  "glass-skin-juvetox",
-  "thera-luhilo-snow",
-  "lemon-bottle-slimming",
-  "botox-theratox",
-]);
-
 const peso = (value?: number) => value === undefined ? "" : `₱${value.toLocaleString("en-PH")}`;
 
-async function websiteEntries(doctors: DoctorProfile[]): Promise<Entry[]> {
-  const [promos, pricingTables] = await Promise.all([
-    getPromos(),
-    getPricingTables(),
+async function websiteEntries(doctors: DoctorProfile[], categories: TreatmentCategory[], question: string) {
+  const [promoResult, faqs, clinic, resultResult, contentEntries] = await Promise.all([
+    getPublicPromotions().then((items) => ({ available: true, items }), () => ({ available: false, items: [] as Awaited<ReturnType<typeof getPublicPromotions>> })),
+    getPublicFAQs(),
+    getPublicClinicDetails(),
+    /\b(results?|before|after|photos?)\b/.test(normalizeAssistantText(question))
+      ? getPublicResults().then((items) => ({ available: true, items }), () => ({ available: false, items: [] as Awaited<ReturnType<typeof getPublicResults>> }))
+      : Promise.resolve({ available: true, items: [] as Awaited<ReturnType<typeof getPublicResults>> }),
+    getContentEntries(),
   ]);
-  // Match the public Promos page exactly: getPromos handles activity/expiry,
-  // while this list hides legacy duplicates that the page also archives.
-  const publicPromos = promos.filter((promo) => !archivedPromoIds.has(promo.id));
+  const promos = promoResult.items;
+  const results = resultResult.items;
+  const publicPromos = promos;
   const promoLine = (promo: (typeof publicPromos)[number]) =>
     `**${promo.title}:** **${promo.promoPriceLabel || peso(promo.promoPrice) || "price confirmed by the clinic"}**`;
 
-  return [
-    ...FAQ_ITEMS.map((item) => ({
+  const entries: Entry[] = [
+    ...faqs.map((item) => ({
       id: item.id,
       question: `${item.question} ${item.category}`,
       answer: item.answer,
       href: "/faq",
     })),
-    ...initialContentEntries
-      .filter((item) => ["about-story", "contact-details", "clinic-hours"].includes(item.id))
+    ...contentEntries
+      .filter((item) => item.id === "about-story" && item.status === "published")
       .map((item) => ({
         id: item.id,
-        question: item.id === "clinic-hours"
-          ? "Opening hours schedule oras bukas sarado Wednesday Monday Sunday clinic hours"
-          : item.id === "contact-details"
-            ? "Location address contact phone telephone saan clinic numero tawag Facebook Instagram TikTok"
-            : "About Aesthera Mere clinic story philosophy standard values who are you",
+        question: "About Aesthera Mere clinic story philosophy standard values who are you",
         answer: item.body,
         href: item.id === "about-story" ? "/about" : "/contact",
       })),
-    ...treatmentCategories.flatMap((category) => category.groups.flatMap((group) => [
+    {
+      id: "contact-details",
+      question: "Location address contact phone telephone saan clinic numero tawag Facebook Instagram TikTok",
+      answer: `Address: ${clinic.addressLines.join(" ")}\nPhone: ${clinic.phoneDisplay}\n${clinic.socialLinks.map((link) => `${link.label}: ${link.href}`).join("\n")}`,
+      href: "/contact",
+    },
+    {
+      id: "clinic-hours",
+      question: "Opening hours schedule oras bukas sarado Wednesday Monday Sunday clinic hours",
+      answer: `${clinic.regularHours[0]}: ${clinic.regularHours[1]}\n${clinic.closedHours.replace(" · ", ": ")}`,
+      href: "/contact",
+    },
+    ...categories.flatMap((category) => category.groups.flatMap((group) => [
       {
         id: `treatment-group-${group.slug}`,
         question: `${group.title} ${group.slug.replaceAll("-", " ")} ${category.name} options available list prices packages`,
@@ -99,6 +111,20 @@ async function websiteEntries(doctors: DoctorProfile[]): Promise<Entry[]> {
         })),
     ])),
     {
+      id: "results-overview",
+      question: "Results before and after gallery comparisons photos available treatments",
+      answer: results.length
+        ? `Yes, Aesthera Mère has before-and-after comparisons in the Results gallery. Featured treatments include ${[...new Set(results.map((result) => result.title))].slice(0, 5).map((title) => `**${title}**`).join(", ")}. Which treatment would you like to see? Results vary per individual.`
+        : "There are no published before-and-after comparisons to show right now.",
+      href: "/results",
+    },
+    ...results.map((result) => ({
+      id: `result-${result.id}`,
+      question: `${result.title} before after results comparison photos outcome`,
+      answer: `Aesthera Mère has a before-and-after comparison for **${result.title}** in the Results gallery. Results vary per individual.`,
+      href: "/results",
+    })),
+    {
       id: "doctors-overview",
       question: "Doctors physician medical team sino mga doktor doctor list expertise",
       answer: `Aesthera Mère's medical team includes:\n${doctors.map((doctor) => `• **${doctor.name}:** ${doctor.title}${doctor.tagline ? `; ${doctor.tagline}` : ""}`).join("\n")}`,
@@ -107,15 +133,15 @@ async function websiteEntries(doctors: DoctorProfile[]): Promise<Entry[]> {
     ...doctors.map((doctor) => ({
       id: `doctor-${doctor.id}`,
       question: `${doctor.name} ${doctor.shortName} doctor physician ${doctor.title} ${doctor.tagline} ${doctor.expertise.join(" ")}`,
-      answer: `**${doctor.name}** is an ${doctor.title.toLowerCase()} at Aesthera Mère. ${doctor.biography.join(" ")}\n**Areas of expertise:** ${doctor.expertise.join(", ")}.`,
+      answer: `**${doctor.name}**\n\n${doctor.biography.join(" ")}\n\n**Areas of expertise:** ${doctor.expertise.join(", ")}.`,
       href: `/doctors#${doctor.id}`,
     })),
     {
       id: "promos-overview",
       question: "Current promos promotions discounts packages offers deals available ngayon list",
       answer: publicPromos.length
-        ? `Current Aesthera Mère offers:\n${publicPromos.map((promo) => `• ${promoLine(promo)}${promo.validity ? `. ${promo.validity}` : ""}`).join("\n")}\nAvailability and eligibility are confirmed when booking.`
-        : "Aesthera Mère has no active promotions displayed right now.",
+        ? `Aesthera Mère currently has ${publicPromos.length} displayed offers. Here are a few:\n${publicPromos.slice(0, 4).map((promo) => `• ${promoLine(promo)}`).join("\n")}\n\nTell me which treatment interests you and I can share its offer details. Availability and eligibility are confirmed when booking.`
+        : promoResult.available ? "Aesthera Mère has no active promotions displayed right now." : "I can't confirm current promotions right now. Please check the Promotions page or contact the clinic.",
       href: "/promos",
     },
     ...publicPromos.map((promo) => ({
@@ -124,24 +150,20 @@ async function websiteEntries(doctors: DoctorProfile[]): Promise<Entry[]> {
       answer: `${promoLine(promo)}\n\n${promo.description}\n\n**Includes**\n${promo.inclusions.map((inclusion) => `- ${inclusion}`).join("\n")}${promo.validity ? `\n\n**Validity:** ${promo.validity}` : ""}`,
       href: `/promos#${promo.id}`,
     })),
-    ...pricingTables.map((table) => ({
-      id: `pricing-${table.id}`,
-      question: `${table.title} ${table.subtitle} ${table.rows.map((row) => row.name).join(" ")} package prices pricing`,
-      answer: `**${table.title}**\n${table.packageType}\n\n${table.rows.map((row) => `**${row.name}**\n- Regular: ${peso(row.regular)}\n- Promo: ${peso(row.promo)}\n- Package: ${peso(row.package)}\n- Effective per session: ${peso(row.effective)}`).join("\n\n")}\n\nConfirm availability and final package terms with the clinic.`,
-      href: "/promos",
-    })),
   ];
+  return { entries, publicPromos, promosAvailable: promoResult.available, resultsAvailable: resultResult.available };
 }
 
 const reply = (
   text: string,
-  options: { consult?: boolean; mode?: AssistantReply["mode"]; contextId?: string } = {},
-): AssistantReply => ({
+  options: { consult?: boolean; mode?: AssistantReply["mode"]; contextId?: string; stage?: AssistantStage } = {},
+): AssistantCoreReply => ({
   text: text.replace(/\s*—\s*/g, ": "),
   sources: [],
   consult: options.consult ?? false,
   mode: options.mode ?? "website",
   ...(options.contextId ? { contextId: options.contextId } : {}),
+  ...(options.stage ? { stage: options.stage } : {}),
 });
 
 const medical = (language: AssistantLanguage) => reply(
@@ -156,6 +178,24 @@ const outOfScope = (language: AssistantLanguage) => reply(
     ? "Aesthera Mère clinic information lang ang kaya kong sagutin nang reliable, kaya ayokong manghula tungkol diyan. Maaari mo akong tanungin tungkol sa treatments, displayed prices, promos, doctors, clinic hours, location, at booking."
     : "I can reliably answer only questions about Aesthera Mère, so I do not want to guess about that. You can ask me about treatments, displayed prices, promos, doctors, clinic hours, location, and booking.",
 );
+
+const unknownService = (language: AssistantLanguage) => reply(language === "fil"
+  ? "Hindi ko makita ang service na iyan sa current Aesthera Mère treatment catalog, kaya hindi ko ma-confirm na available ito. Sabihin mo kung ibang spelling o pangalan ang tinutukoy mo."
+  : "I can't find that service in Aesthera Mère's current treatment catalog, so I can't confirm it is available. If you meant a different name or spelling, tell me and I'll check again.");
+
+const unconfirmedDetailReply = (language: AssistantLanguage, treatment: TreatmentKnowledge, detail: UnconfirmedTreatmentDetail, consult = false) => {
+  const labels: Record<UnconfirmedTreatmentDetail, string> = {
+    duration: "session duration", sessions: "recommended number or spacing of sessions",
+    preparation: "treatment-specific preparation", aftercare: "treatment-specific aftercare",
+    precautions: "complete contraindications or precautions", product: "complete product, device, or ingredient details",
+    inclusions: "complete package inclusions",
+  };
+  const listedInclusion = detail === "inclusions" && /^includes\b/i.test(treatment.priceNote ?? "") ? `\n\n**Listed detail:** ${treatment.priceNote}` : "";
+  return reply(language === "fil"
+    ? `Wala pang confirmed ${labels[detail]} sa current listing ng **${treatment.name}**.${listedInclusion} Ipa-confirm ito sa clinic bago magpa-treatment.`
+    : `The current **${treatment.name}** listing does not confirm ${labels[detail]}.${listedInclusion} Please ask the clinic to confirm before treatment.`,
+  { consult, contextId: `treatment-${treatment.slug}` });
+};
 
 const assistantIdentity = (language: AssistantLanguage) => reply(
   language === "fil"
@@ -182,12 +222,16 @@ const wartConcern = (language: AssistantLanguage, entry: Entry) => reply(
   { consult: true, contextId: entry.id },
 );
 
-const treatmentConcern = (language: AssistantLanguage, entry: Entry) => reply(
-  language === "fil"
-    ? `${entry.answer}\n\nHindi pa ito personal recommendation. Dahil concern mo mismo ito, mag-book ng consultation with our doctors para ma-confirm kung angkop ang treatment at gumawa ng tamang treatment plan.`
-    : `${entry.answer}\n\nThis is not a personal treatment recommendation. Since this is your own concern, book a consultation with our doctors to confirm whether the treatment is appropriate and to create the right treatment plan.`,
-  { consult: true, mode: "gemini", contextId: entry.id },
-);
+const treatmentConcern = (language: AssistantLanguage, entry: Entry, categories: TreatmentCategory[], question: string) => {
+  const treatment = categories.flatMap((category) => category.groups.flatMap((group) => group.treatments))
+    .find((item) => `treatment-${item.slug}` === entry.id);
+  if (!treatment) return medical(language);
+  const price = treatmentQuestionIntent(question) === "price" ? `\n\n${buildTreatmentPriceBlock(treatment)}` : "";
+  return reply(
+    `${language === "fil" ? "May" : "Aesthera Mère offers"} **${treatment.name}**${language === "fil" ? " ang Aesthera Mère" : ""}. ${treatment.cardDescription || treatment.description}${price}\n\n${language === "fil" ? "Kailangan pa ring i-assess ng doctor ang concern mo para malaman kung angkop ito sa iyo. Maaari kang mag-request ng consultation." : "A doctor can assess your concern and confirm whether this treatment is appropriate for you. You can request a consultation."}`,
+    { consult: true, mode: "gemini", contextId: entry.id },
+  );
+};
 
 const doctorChoice = (language: AssistantLanguage, doctors: DoctorProfile[]) => reply(
   language === "fil"
@@ -296,7 +340,7 @@ const bookingInformation = (language: AssistantLanguage) => reply(
 
 const combineEntries = (items: Entry[], mode: AssistantReply["mode"], consult = false) => {
   const context = items.find((item) => item.id.startsWith("treatment-")) ?? (items.length === 1 ? items[0] : undefined);
-  return reply(items.map((item) => item.answer).join("\n\n"), { mode, consult, contextId: context?.id });
+  return reply([...new Set(items.map((item) => item.answer))].join("\n\n"), { mode, consult, contextId: context?.id });
 };
 
 const treatmentInformation = (
@@ -304,14 +348,18 @@ const treatmentInformation = (
   entry: Entry,
   question: string,
   mode: AssistantReply["mode"],
+  categories: TreatmentCategory[],
   consult = false,
+  intentOverride?: "availability" | "details" | "price",
 ) => {
-  const treatment = treatmentCategories
+  const treatment = categories
     .flatMap((category) => category.groups.flatMap((group) => group.treatments))
     .find((item) => `treatment-${item.slug}` === entry.id);
   if (!treatment) return reply(entry.answer, { mode, consult, contextId: entry.id });
 
   const q = normalizeAssistantText(question);
+  const missingDetail = unconfirmedTreatmentDetail(question, treatment);
+  if (missingDetail) return unconfirmedDetailReply(language, treatment, missingDetail, consult);
   const hairRemoval = /hair\s*removal|remove\s*hair|tanggal.*buhok|kili-kili|underarm/.test(q)
     && /hair\s*removal/i.test(treatment.name);
   const area = /\b(underarm|underarms|kili-kili|kilikili)\b/.test(q)
@@ -321,17 +369,43 @@ const treatmentInformation = (
       : /\b(face|facial|mukha|upper lip)\b/.test(q)
         ? "facial"
         : "";
-  const topic = hairRemoval ? `${area ? `${area} ` : ""}hair removal` : treatment.name;
-  const details = entry.answer.replace(new RegExp(`^${treatment.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s*`, "i"), "");
+  const topic = area ? `${area} hair removal` : "";
   const intro = language === "fil"
-    ? hairRemoval
-      ? `Para sa ${topic}, available sa Aesthera Mère ang ${treatment.name}. Narito ang current details at displayed price:`
-      : `Available sa Aesthera Mère ang ${treatment.name}. Narito ang current details at displayed price:`
-    : hairRemoval
-      ? `For ${topic}, Aesthera Mère offers ${treatment.name}. Here are the current details and displayed price:`
-      : `${treatment.name} is available at Aesthera Mère. Here are the current details and displayed price:`;
-
-  return reply(`${intro}\n\n${details}`, { mode, consult, contextId: entry.id });
+    ? `Yes, may **${treatment.name}** ang Aesthera Mère${hairRemoval && topic ? ` para sa ${topic}` : ""}.`
+    : `Yes, Aesthera Mère offers **${treatment.name}**${hairRemoval && topic ? ` for ${topic}` : ""}.`;
+  const intent = intentOverride ?? treatmentQuestionIntent(question);
+  const standaloneName = isStandaloneTreatmentName(question, treatment);
+  const group = categories.flatMap((category) => category.groups).find((item) => item.treatments.some((option) => option.slug === treatment.slug));
+  const relatedOptions = group?.treatments.filter((option) => !hairRemoval || /hair\s*removal/i.test(option.name)) ?? [];
+  if (consult && intent !== "price") {
+    return reply(`${intro}\n\n${language === "fil" ? "Pindutin ang Book Now para mag-send ng appointment request. Iko-confirm pa rin ng clinic ang doctor, date, time, at final details." : "Tap Book Now to send an appointment request. The clinic will still confirm the doctor, date, time, and final details."}`, { mode, consult: true, contextId: entry.id, stage: "details" });
+  }
+  if (intent === "availability") {
+    const summary = treatment.cardDescription || treatment.description;
+    const focus = standaloneName && treatment.benefits.length
+      ? `\n\n${treatment.benefits.slice(0, 2).map((item) => `- ${item}`).join("\n")}` : "";
+    const overview = standaloneName ? `**${treatment.name}**\n\n${summary}${focus}` : `${intro} ${summary}`;
+    const followUp = relatedOptions.length > 1
+      ? language === "fil" ? "Gusto mo bang makita ang available options?" : "Would you like to see the available options?"
+      : language === "fil" ? "Gusto mo bang makita ang prices at package options?" : "Would you like to see the prices and package options?";
+    return reply(`${overview}\n\n${followUp}`, { mode, consult, contextId: entry.id, stage: "overview" });
+  }
+  if (intent === "price") {
+    const priceIntro = language === "fil" ? `Ito ang displayed prices ng **${treatment.name}**:` : `Here are the displayed prices for **${treatment.name}**:`;
+    const wantsExplanation = /\b(?:what is|tell me about|explain|ano ang|ano yung|ano ang ginagawa)\b/.test(q);
+    const explanation = wantsExplanation ? `**${treatment.name}**\n\n${treatment.description}\n\n` : "";
+    return reply(`${explanation}${priceIntro}\n\n${buildTreatmentPriceBlock(treatment)}\n\n${language === "fil" ? "Iko-confirm ng clinic ang final price at treatment area bago ang procedure." : "The clinic will confirm the final price and treatment area before the procedure."}${consult ? `\n\n${language === "fil" ? "Pindutin ang Book Now para mag-request ng appointment." : "Tap Book Now to request an appointment."}` : ""}`, { mode, consult, contextId: entry.id, stage: "price" });
+  }
+  const details = treatment.description;
+  const listedFocus = treatment.benefits.filter((item) => item.trim()).slice(0, 3);
+  const extra = /\b(how long|duration|sessions?|downtime|recovery|gaano katagal|ilang session)\b/.test(q)
+    ? [treatment.duration && `**Duration:** ${treatment.duration}`, treatment.sessions && `**Sessions:** ${treatment.sessions}`, treatment.downtime && `**Recovery:** ${treatment.downtime}`].filter(Boolean).join("\n")
+    : "";
+  const focus = listedFocus.length ? `\n\n**${language === "fil" ? "Nakalista rin" : "Listed focus"}**\n${listedFocus.map((item) => `- ${item}`).join("\n")}` : "";
+  const more = /^(?:more|tell me more|details|more details)[?!.\s]*$/.test(q) && details === (treatment.cardDescription || treatment.description)
+    ? language === "fil" ? "Wala pang dagdag na treatment detail sa public listing; puwedeng i-confirm ito sa clinic." : "The public listing does not give further treatment details; the clinic can confirm them."
+    : "";
+  return reply(`**${treatment.name}**\n\n${details}${focus}${extra ? `\n\n${extra}` : ""}${more ? `\n\n${more}` : ""}`, { mode, consult, contextId: entry.id, stage: "details" });
 };
 
 const treatmentOptionsInformation = (
@@ -339,9 +413,10 @@ const treatmentOptionsInformation = (
   entries: Entry[],
   question: string,
   mode: AssistantReply["mode"],
+  categories: TreatmentCategory[],
   consult = false,
 ) => {
-  const treatments = entries.map((entry) => treatmentCategories
+  const treatments = entries.map((entry) => categories
     .flatMap((category) => category.groups.flatMap((group) => group.treatments))
     .find((item) => `treatment-${item.slug}` === entry.id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
@@ -357,31 +432,93 @@ const treatmentOptionsInformation = (
         ? "facial"
         : "";
   const topic = allHairRemoval ? `${area ? `${area} ` : ""}hair removal` : "your question";
+  const pricesRequested = treatmentQuestionIntent(question) === "price";
+  const allRequested = /^(?:both|all|pareho|lahat)[?!.\s]*$/.test(q);
+  const showPrices = pricesRequested || allRequested;
+  const sharedDescription = allHairRemoval && new Set(treatments.map((treatment) => treatment.cardDescription || treatment.description)).size === 1;
   const list = treatments.map((treatment) =>
-    `**${treatment.name}**\n${buildTreatmentPriceBlock(treatment)}`,
+    `**${treatment.name}**${showPrices ? `${sharedDescription ? "" : `\n${treatment.cardDescription || treatment.description}`}\n${buildTreatmentPriceBlock(treatment)}` : sharedDescription ? "" : `: ${treatment.cardDescription || treatment.description}`}`,
   ).join("\n\n");
   const comparisonNote = allHairRemoval && treatments.some((treatment) => /^ipl\b/i.test(treatment.name)) && treatments.some((treatment) => /^diode\b/i.test(treatment.name))
     ? language === "fil"
-      ? "Pareho ang displayed price range at package nila. Wala pang detailed IPL-versus-Diode technical comparison sa current clinic content, kaya ipa-confirm sa clinic ang device, protocol, treatment area, at final price."
-      : "Both currently show the same price range and package. The clinic content does not yet publish a detailed IPL-versus-Diode technical comparison, so confirm the device, protocol, treatment area, and final price with the clinic."
+      ? "Maipapaliwanag ng clinic ang pagkakaiba at iko-confirm ang final price para sa treatment area mo."
+      : "The clinic can explain the differences and confirm the final price for your treatment area."
     : language === "fil"
       ? "Iko-confirm ng clinic ang differences, angkop na option, inclusions, eligibility, at final price bago ang procedure."
       : "The clinic will confirm the differences, appropriate option, inclusions, eligibility, and final price before the procedure.";
   const text = language === "fil"
-    ? `Para sa ${topic}, ito ang available Aesthera Mère options at current displayed prices:\n${list}\n\n${comparisonNote}`
-    : `For ${topic}, Aesthera Mère currently offers these options at the displayed prices:\n${list}\n\n${comparisonNote}`;
-  return reply(text, { mode, consult });
+    ? `${showPrices ? "Displayed prices ng mga option:" : `Mga ${allHairRemoval ? topic : "treatment"} option:`}\n\n${list}\n\n${showPrices ? comparisonNote : "Aling option ang gusto mong malaman pa?"}`
+    : `${showPrices ? "Displayed prices for these options:" : `${allHairRemoval ? "Hair removal" : "Treatment"} options:`}\n\n${list}\n\n${showPrices ? comparisonNote : "Which option would you like to know more about?"}`;
+  const optionSetId = `option-set-${treatments.map((treatment) => treatment.slug).join("--")}`;
+  return reply(text, { mode, consult, contextId: optionSetId.length <= 120 ? optionSetId : undefined, stage: "options" });
 };
 
-const facialOptionsInformation = (language: AssistantLanguage, pricesOnly: boolean) => {
-  const facials = treatmentCategories.flatMap((category) => category.groups.flatMap((group) =>
+const treatmentComparisonInformation = (language: AssistantLanguage, entries: Entry[], categories: TreatmentCategory[]) => {
+  const treatments = entries.map((entry) => categories.flatMap((category) => category.groups.flatMap((group) => group.treatments))
+    .find((treatment) => `treatment-${treatment.slug}` === entry.id)).filter((item): item is NonNullable<typeof item> => Boolean(item));
+  if (treatments.length !== entries.length || treatments.length < 2) return reply(language === "fil" ? "Aling treatments ang gusto mong ikumpara?" : "Which treatments would you like to compare?");
+  const sameDescription = new Set(treatments.map((treatment) => treatment.description)).size === 1;
+  const samePrices = new Set(treatments.map((treatment) => buildTreatmentPriceBlock(treatment))).size === 1;
+  const names = treatments.map((treatment) => `**${treatment.name}**`).join(treatments.length === 2 ? " and " : ", ");
+  const details = sameDescription
+    ? `${names}\n\n${treatments[0].description}`
+    : treatments.map((treatment) => `**${treatment.name}**\n${treatment.description}`).join("\n\n");
+  const prices = samePrices
+    ? `**${language === "fil" ? "Parehong displayed prices" : "Same displayed prices"}**\n${buildTreatmentPriceBlock(treatments[0])}`
+    : treatments.map((treatment) => `**${treatment.name} prices**\n${buildTreatmentPriceBlock(treatment)}`).join("\n\n");
+  const closing = sameDescription
+    ? language === "fil"
+      ? "Pareho ang published description ng mga option na ito. Hindi naka-specify sa catalog ang clinical difference o kung alin ang mas angkop sa iyo; maipapaliwanag iyon ng clinic."
+      : "The catalog gives these options the same description. It does not specify a clinical difference or which is better for you; the clinic can explain that."
+    : language === "fil"
+      ? "Iyan ang documented differences. Iko-confirm ng clinic ang final price at kung alin ang angkop sa iyo."
+      : "Those are the documented differences. The clinic can confirm final prices and which option is appropriate for you.";
+  const optionSetId = `option-set-${treatments.map((treatment) => treatment.slug).join("--")}`;
+  return reply(`${details}\n\n${prices}\n\n${closing}`, { contextId: optionSetId.length <= 120 ? optionSetId : undefined, stage: "comparison" });
+};
+
+const treatmentGroupInformation = (
+  language: AssistantLanguage,
+  entry: Entry,
+  question: string,
+  categories: TreatmentCategory[],
+  mode: AssistantReply["mode"],
+) => {
+  const group = categories.flatMap((category) => category.groups)
+    .find((item) => `treatment-group-${item.slug}` === entry.id);
+  if (!group) return combineEntries([entry], mode);
+  if (/^(?:all|lahat|what else|show more|more|all options)[?!.\s]*$/.test(normalizeAssistantText(question))) {
+    return reply(`**${group.title}**\n\n${group.treatments.map((treatment) => `- ${treatment.name}`).join("\n")}\n\n${language === "fil" ? "Sabihin ang pangalan ng option para sa details o displayed price." : "Ask about any option for its details or displayed price."}`, { mode, contextId: entry.id, stage: "options" });
+  }
+  const pricesRequested = treatmentQuestionIntent(question) === "price";
+  const items = group.treatments.slice(0, pricesRequested ? 6 : 4).map((treatment) =>
+    pricesRequested
+      ? `**${treatment.name}**\n${buildTreatmentPriceBlock(treatment)}`
+      : `• **${treatment.name}:** ${treatment.cardDescription || treatment.description}`,
+  ).join("\n\n");
+  const intro = language === "fil"
+    ? `Ito ang **${group.title}** options.`
+    : `Here are the **${group.title}** options.`;
+  const closing = language === "fil"
+    ? "May specific treatment ka bang gustong malaman para maibigay ko ang tamang details?"
+    : "Is there a specific treatment you'd like to know more about?";
+  return reply(`${intro}\n\n${items}\n\n${closing}`, { mode, contextId: entry.id, stage: "options" });
+};
+
+const facialOptionsInformation = (language: AssistantLanguage, pricesOnly: boolean, categories: TreatmentCategory[]) => {
+  const facials = categories.flatMap((category) => category.groups.flatMap((group) =>
     group.treatments.filter((treatment) => Boolean(treatment.collection)),
   ));
+  if (!pricesOnly) {
+    const examples = facials.slice(0, 4).map((facial) => `• **${facial.name}:** ${facial.cardDescription || facial.description}`).join("\n");
+    return reply(language === "fil"
+      ? `Yes, may facial treatments ang Aesthera Mère. Ilan sa options:\n\n${examples}\n\nAnong concern ang gusto mong unahin, o gusto mo bang makita ang displayed prices?`
+      : `Yes, Aesthera Mère offers facial treatments. A few options are:\n\n${examples}\n\nSay **all** for every facial, or ask about a specific one.`, { contextId: "catalog-facials-intro", stage: "options" });
+  }
   const grouped = ["Premium Facial Selections", "Elite Facial Selections"].map((collection) => {
     const items = facials.filter((facial) => facial.collection === collection);
     const lines = items.map((facial) => {
-      const details = pricesOnly ? "" : `${facial.cardDescription ?? facial.description}\n`;
-      return `**${facial.name}**\n${details}${buildTreatmentPriceBlock(facial)}`;
+      return `**${facial.name}**\n${buildTreatmentPriceBlock(facial)}`;
     });
     return `**${collection.replace(" Selections", "")}**\n${lines.join("\n")}`;
   }).join("\n\n");
@@ -390,11 +527,11 @@ const facialOptionsInformation = (language: AssistantLanguage, pricesOnly: boole
     : "Tell me your general concern, such as hydration, congestion, acne-prone skin, dullness, or texture. I can narrow down the relevant options without making a personal medical recommendation.";
   return reply(language === "fil"
     ? `Narito ang current Aesthera Mère facial options at displayed prices:\n\n${grouped}\n\n${closing}`
-    : `Here are the current Aesthera Mère facial options and displayed prices:\n\n${grouped}\n\n${closing}`);
+    : `Here are the current Aesthera Mère facial options and displayed prices:\n\n${grouped}\n\n${closing}`, { contextId: "catalog-facials-intro", stage: "options" });
 };
 
-const generalPriceListInformation = (language: AssistantLanguage) => {
-  const sections = treatmentCategories.map((category) =>
+const generalPriceListInformation = (language: AssistantLanguage, categories: TreatmentCategory[]) => {
+  const sections = categories.map((category) =>
     `**${category.name}**\n${category.groups.map((group) => `• ${group.title}`).join("\n")}`,
   ).join("\n\n");
   const closing = language === "fil"
@@ -404,6 +541,13 @@ const generalPriceListInformation = (language: AssistantLanguage) => {
     ? `May current displayed treatment prices ang Aesthera Mère sa mga section na ito:\n\n${sections}\n\n${closing}`
     : `Aesthera Mère has current displayed treatment prices in these sections:\n\n${sections}\n\n${closing}`);
 };
+
+const treatmentOverviewInformation = (language: AssistantLanguage, categories: TreatmentCategory[]) => reply(
+  language === "fil"
+    ? `May **${categories.reduce((count, category) => count + category.groups.reduce((sum, group) => sum + group.treatments.length, 0), 0)} treatments** ang Aesthera Mère sa mga area na ito:\n\n${categories.map((category) => `- **${category.name}**`).join("\n")}\n\nSabihin ang **all** para makita ang buong listahan, o pumili ng area.`
+    : `Aesthera Mère has **${categories.reduce((count, category) => count + category.groups.reduce((sum, group) => sum + group.treatments.length, 0), 0)} treatments** across these areas:\n\n${categories.map((category) => `- **${category.name}**`).join("\n")}\n\nSay **all** for the full list, or choose an area.`,
+  { contextId: "catalog-all-intro" },
+);
 
 async function askGemini(model: string, message: string, candidates: { id: string; question: string }[]) {
   return fetch(
@@ -421,23 +565,40 @@ async function askGemini(model: string, message: string, candidates: { id: strin
   );
 }
 
-export async function answerQuestion(message: string, contextId?: string): Promise<AssistantReply> {
+async function answerQuestionCore(message: string, state: AssistantContext): Promise<AssistantCoreReply> {
   const q = normalizeAssistantText(message);
-  const language = languageFor(q);
-  const doctors = await getDoctorProfiles();
-  const entries = await websiteEntries(doctors);
+  const language = conversationLanguage(q, state.language);
+  const [doctorResult, categories] = await Promise.all([getDoctorProfiles().then((items) => ({ available: true, items }), () => ({ available: false, items: [] as DoctorProfile[] })), getPublicTreatmentCategories()]);
+  const doctors = doctorResult.items;
+  const { entries, publicPromos, promosAvailable, resultsAvailable } = await websiteEntries(doctors, categories, message);
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const approvedOptions = state.options?.map((slug) => byId.get(`treatment-${slug}`));
+  const validOptions = approvedOptions?.length && approvedOptions.every((entry): entry is Entry => Boolean(entry)) ? approvedOptions as Entry[] : [];
+  const validTopic = state.topicId && (byId.has(state.topicId) || Boolean(doctorAvailabilityContext(state.topicId, doctors))) ? state.topicId : undefined;
+  const contextId = validOptions.length ? `option-set-${validOptions.map((entry) => entry.id.slice(10)).join("--")}` : validTopic;
   const priority = classifyPriorityIntent(q);
   const availabilityContext = doctorAvailabilityContext(contextId, doctors);
   const namedDoctor = doctorFromQuestion(q, doctors);
   const explicitDoctorReference = doctorReferenceFromQuestion(q);
   const availabilityDoctor = namedDoctor ?? availabilityContext;
-  const availabilityFollowUp = Boolean(availabilityContext) && !explicitDoctorReference && requestedWeekdays(q).length > 0;
+  const availabilityFollowUp = Boolean(availabilityContext) && !explicitDoctorReference && isDoctorScheduleFollowUp(q);
   if (priority === "emergency") return emergency(language);
   if (priority === "security") return securityBoundary(language);
   if (priority === "privacy") return privacyReply(language);
   if (priority === "clinic_comparison") return clinicComparison(language);
   if (priority === "competitor_boundary") return competitorBoundary(language);
+  if (!doctorResult.available && (explicitDoctorReference || asksDoctorOverview(q) || /\b(?:doctor|doktor|physician)\b/.test(q)) && priority !== "medical") {
+    const bookingHandoff = asksAvailabilityQuestion(q) || isBookingIntent(q);
+    const doctorAsked = explicitDoctorReference ? ` **${explicitDoctorReference}**` : "";
+    return reply(language === "fil"
+      ? `Hindi ko ma-load ang verified doctor profiles ngayon${doctorAsked ? `, kaya hindi ko ma-verify si${doctorAsked}` : ""}${bookingHandoff ? " o ma-confirm ang schedule" : ""}. ${bookingHandoff ? "Puwede kang mag-request sa Book Now; iko-confirm pa rin ng clinic ang doctor at time." : "Pakisubukan ulit mamaya o kontakin ang clinic para sa profile details."}`
+      : `I can't load the verified doctor profiles right now${doctorAsked ? `, so I can't verify${doctorAsked}` : ""}${bookingHandoff ? " or confirm a schedule" : ""}. ${bookingHandoff ? "You can send a request with Book Now; the clinic will still confirm the doctor and time." : "Please try again later or contact the clinic for profile details."}`,
+      { consult: bookingHandoff, contextId: bookingHandoff ? "doctor-source-unavailable" : undefined });
+  }
+  if (!doctorResult.available && state.topicId === "doctor-source-unavailable" && isDoctorScheduleFollowUp(q)) {
+    return reply(unavailableDoctorScheduleFollowUp(language, requestedWeekdays(q), byId.get("clinic-hours")!.answer),
+      { consult: true, contextId: "doctor-source-unavailable" });
+  }
   if ((priority === null || priority === "doctor_comparison") && explicitDoctorReference && !namedDoctor && asksAvailabilityQuestion(q)) {
     const clinicHours = byId.get("clinic-hours")!.answer;
     return reply(unknownDoctorAvailabilityMessage(language, explicitDoctorReference, requestedWeekdays(q), clinicHours), { consult: true });
@@ -459,22 +620,174 @@ export async function answerQuestion(message: string, contextId?: string): Promi
   if (priority === "nearby_place") return nearbyPlace(language);
   if (priority === "unverified_facility") return unverifiedFacility(language);
   if (priority === "cancel_or_reschedule") return rescheduleReply(language);
-  if (priority === "medical") return medical(language);
+  if (priority === "medical") {
+    const namedTreatment = categories.flatMap((category) => category.groups.flatMap((group) => group.treatments))
+      .filter((treatment) => normalizeSearchText(q).includes(normalizeSearchText(treatment.name)))
+      .sort((left, right) => right.name.length - left.name.length)[0];
+    const detail = namedTreatment && unconfirmedTreatmentDetail(q, namedTreatment);
+    if (namedTreatment && detail && !/\b(my|me|myself|pregnan\w*|buntis|breastfeed\w*|allerg\w*|medicat\w*|disease|condition)\b/.test(q)) {
+      return unconfirmedDetailReply(language, namedTreatment, detail, true);
+    }
+    return medical(language);
+  }
 
   // Resolve broad clinic intents before fuzzy matching or Gemini. These are
   // factual website questions and must also work during an AI quota outage.
   if (asksAssistantIdentity(q)) return assistantIdentity(language);
+  if (!asksPromotionOverview(q) && normalizeSearchText(q).includes("achilles drip")) {
+    const listedDrip = categories.flatMap((category) => category.groups.flatMap((group) => group.treatments))
+      .find((treatment) => treatment.slug === "hercules-drip");
+    return reply(language === "fil"
+      ? `Hindi nakalista ang Achilles' Drip sa current treatment catalog ng Aesthera Mère.${listedDrip ? ` Naka-list ang **${listedDrip.name}**, pero hindi ko ma-confirm kung pareho silang service.` : ""} Ipa-confirm muna ang tamang pangalan at details sa clinic.`
+      : `Achilles' Drip is not listed in Aesthera Mère's current treatment catalog.${listedDrip ? ` The catalog lists **${listedDrip.name}**, but I cannot confirm whether they are the same service.` : ""} Please confirm the correct name and details with the clinic.`);
+  }
+  if (!promosAvailable && asksPromotionOverview(q)) return reply(byId.get("promos-overview")!.answer);
+  if (!resultsAvailable && /\b(results?|before|after|before and after)\b/.test(q)) return reply(language === "fil" ? "Hindi ko ma-load ang published results ngayon. Pakisubukan ulit mamaya." : "I can't load the published results right now. Please try again later.");
+  if (/\b(results?|before|after|before and after)\b/.test(q)) {
+    const namedResult = entries.find((entry) => entry.id.startsWith("result-") &&
+      normalizeSearchText(q).includes(normalizeSearchText(entry.question.split(" before after")[0])));
+    return namedResult ? combineEntries([namedResult], "website") : reply(byId.get("results-overview")!.answer);
+  }
   if (asksClinicLocation(q)) {
     const answer = byId.get("contact-details")!.answer;
-    return reply(language === "fil" ? `Narito ang Aesthera Mère clinic details:\n${answer}` : answer);
+    const alsoHours = /\b(?:hours?|open|close|closed|oras|bukas|sarado)\b/.test(q);
+    const hours = alsoHours ? `\n\n**Clinic hours**\n${byId.get("clinic-hours")!.answer}` : "";
+    const address = answer.split("\n")[0];
+    return reply(`${address}${hours}`);
+  }
+  const catalogFollowUp = /^(?:all|lahat|show all|list all|all treatments|show all treatments|next|next page|more|show more|what else|tell me more|yes|yeah|oo|sige|previous|prev|back)[?!.\s]*$/.test(q);
+  if (!validOptions.length && validTopic && /^(?:all|lahat|what else|show more|all options)[?!.\s]*$/.test(q)) {
+    const current = byId.get(validTopic);
+    const group = categories.flatMap((category) => category.groups).find((item) => current?.id === `treatment-group-${item.slug}`
+      || item.treatments.some((treatment) => current?.id === `treatment-${treatment.slug}`));
+    const groupEntry = group && byId.get(`treatment-group-${group.slug}`);
+    if (groupEntry) return treatmentGroupInformation(language, groupEntry, "all", categories, "website");
+  }
+  if (!validOptions.length && (state.catalog && catalogFollowUp || /^(?:all|lahat|show all|list all|all treatments|show all treatments|show (?:all )?treatments|list (?:all )?treatments)[?!.\s]*$/.test(q))) {
+    const previousCatalog = state.catalog && (["all", "facials"].includes(state.catalog.categorySlug) || categories.some((category) => category.slug === state.catalog!.categorySlug))
+      ? state.catalog : undefined;
+    const categorySlug = previousCatalog?.categorySlug ?? "all";
+    const page = /^(?:next|next page|more|show more|what else|tell me more|yes|yeah|oo|sige)/.test(q) ? (previousCatalog?.page ?? -1) + 1
+      : /^(?:previous|prev|back)/.test(q) ? (previousCatalog?.page ?? 0) - 1 : 0;
+    const listing = catalogPage(categories, language, categorySlug, page);
+    if (listing) return reply(listing.text, { contextId: listing.contextId, stage: "options" });
+  }
+  const selectedCategory = categories.find((category) => normalizeSearchText(q) === normalizeSearchText(category.name)
+    || /^(?:show|list|all)\s+/.test(q) && normalizeSearchText(q).includes(normalizeSearchText(category.name)));
+  if (selectedCategory) {
+    const listing = catalogPage(categories, language, selectedCategory.slug);
+    if (listing) return reply(listing.text, { contextId: listing.contextId, stage: "options" });
+  }
+  if (asksTreatmentOverview(q)) return treatmentOverviewInformation(language, categories);
+
+  const allTreatments = categories.flatMap((category) => category.groups.flatMap((group) => group.treatments));
+  const presentedOptions = state.options?.length
+    ? validOptions.map((entry) => allTreatments.find((item) => `treatment-${item.slug}` === entry.id)).filter((item): item is (typeof allTreatments)[number] => Boolean(item))
+    : state.stage === "options" && validTopic?.startsWith("treatment-group-")
+      ? categories.flatMap((category) => category.groups).find((group) => `treatment-group-${group.slug}` === validTopic)?.treatments ?? []
+      : state.stage === "options" && state.catalog
+        ? (state.catalog.page < 0 && state.catalog.categorySlug === "facials"
+          ? allTreatments.filter((item) => Boolean(item.collection)).slice(0, 4)
+          : (catalogPage(categories, language, state.catalog.categorySlug, Math.max(0, state.catalog.page))?.names ?? [])
+            .map((name) => allTreatments.find((item) => item.name === name)).filter((item): item is (typeof allTreatments)[number] => Boolean(item)))
+        : [];
+  const chosenOption = presentedOptions.length ? resolveTreatmentChoice(q, presentedOptions) : undefined;
+  if (chosenOption) {
+    const chosenEntry = byId.get(`treatment-${chosenOption.slug}`);
+    if (chosenEntry) {
+      const repeated = state.selected === chosenOption.slug && isStandaloneTreatmentName(q, chosenOption);
+      if (repeated && state.stage === "details") return treatmentInformation(language, chosenEntry, "price", "website", categories);
+      if (repeated && state.stage === "price") return reply(language === "fil"
+        ? `Naipakita ko na ang overview at displayed price ng **${chosenOption.name}**. Aling bahagi ang gusto mong linawin? Puwede ko ring ulitin ang details.`
+        : `We've covered **${chosenOption.name}** and its displayed price. Which part would you like me to clarify? I can also repeat the details.`, { contextId: chosenEntry.id, stage: "clarify" });
+      return treatmentInformation(language, chosenEntry, "details", "website", categories);
+    }
+  }
+  if (validTopic?.startsWith("treatment-") && !validTopic.startsWith("treatment-group-") && isRepeatRequest(q)) {
+    return treatmentInformation(language, byId.get(validTopic)!, "details", "website", categories);
+  }
+  const normalizedQuestion = normalizeSearchText(q);
+  const explicitTreatment = allTreatments.some((treatment) =>
+    buildTreatmentAliases(treatment).some((alias) => alias.length >= 3 && containsTreatmentPhrase(normalizedQuestion, alias)));
+  const explicitGroup = categories.some((category) => category.groups.some((group) => normalizedQuestion.includes(normalizeSearchText(group.title))));
+  const newTopic = explicitTreatment || explicitGroup || Boolean(explicitDoctorReference) || Boolean(namedDoctor)
+    || /\b(?:botox|facials?|fillers?|drips?|laser)\b/.test(q)
+    || asksClinicLocation(q) || asksPromotionOverview(q) || asksDoctorOverview(q) || asksTreatmentOverview(q) || asksGeneralPriceList(q);
+  const optionSlugs = !newTopic && contextId?.startsWith("option-set-") && /^[a-z0-9-]{1,120}$/.test(contextId)
+    ? contextId.slice("option-set-".length).split("--") : [];
+  if (optionSlugs.length >= 2 && optionSlugs.length <= 6 && /^(?:both|all|pareho|lahat|prices?|show (?:me )?prices?|magkano|how much|compare (?:them|both))[?!.\s]*$/.test(q)) {
+    const optionEntries = optionSlugs.map((slug) => byId.get(`treatment-${slug}`));
+    if (optionEntries.every((entry): entry is Entry => Boolean(entry))) {
+      if (state.selected && /^(?:prices?|show (?:me )?prices?|magkano|how much)[?!.\s]*$/.test(q)) {
+        const selectedEntry = optionEntries.find((entry) => entry.id === `treatment-${state.selected}`);
+        if (selectedEntry) return treatmentInformation(language, selectedEntry, "price", "website", categories);
+      }
+      return /compare/.test(q) ? treatmentComparisonInformation(language, optionEntries, categories)
+        : treatmentOptionsInformation(language, optionEntries, q, "website", categories);
+    }
+  }
+  if (validOptions.length >= 2 && !newTopic && /^(?:which is better|which one is better|alin ang mas maganda|alin mas maganda|compare (?:them|both)|what(?:'s| is) the difference|ano ang pagkakaiba)[?!.\s]*$/.test(q)) {
+    return treatmentComparisonInformation(language, validOptions, categories);
+  }
+  if (validOptions.length >= 2 && !newTopic && /^(?:what else|show more|more options)[?!.\s]*$/.test(q)) {
+    const names = validOptions.map((entry) => categories.flatMap((category) => category.groups.flatMap((group) => group.treatments))
+      .find((treatment) => `treatment-${treatment.slug}` === entry.id)?.name).filter(Boolean);
+    return reply(`${language === "fil" ? "Ito ang mga option na napag-usapan natin" : "These are the options we discussed"}: ${names.map((name) => `**${name}**`).join(", ")}. ${language === "fil" ? "Kung ibang treatment area ang gusto mong tingnan, sabihin mo lang kung ano." : "If you meant a different treatment area, tell me which one."}`, { contextId });
+  }
+  if (validOptions.length >= 2 && !newTopic && /^(?:the other one|other one|yung isa|ung isa)[?!.\s]*$/.test(q)) {
+    const other = validOptions.filter((entry) => entry.id !== state.topicId);
+    return state.selected && other.length === 1
+      ? treatmentInformation(language, other[0], "details", "website", categories)
+      : reply(language === "fil" ? `Alin dito ang tinutukoy mo: ${validOptions.map((entry) => `**${entry.id.slice(10).replaceAll("-", " ")}**`).join(" o ")}?` : `Which one do you mean: ${validOptions.map((entry) => `**${entry.id.slice(10).replaceAll("-", " ")}**`).join(" or ")}?`, { contextId });
   }
 
-  const validatedContext = contextId && /^[a-z0-9-]{1,120}$/.test(contextId) ? byId.get(contextId) : undefined;
-  if (validatedContext && isContextFollowUp(q)) {
+  const validatedContext = !newTopic && validTopic ? byId.get(validTopic) : undefined;
+  if (validOptions.length >= 2 && !newTopic && isBookingIntent(q)) return bookingInformation(language);
+  if (validOptions.length >= 2 && !state.selected && !newTopic && isContextFollowUp(q)) {
+    return reply(language === "fil" ? "Alin sa mga option ang tinutukoy mo?" : "Which of those options do you mean?", { contextId });
+  }
+  if (validatedContext && !newTopic && isContextFollowUp(q)) {
     if (isBookingIntent(q)) return bookingInformation(language);
-    if (validatedContext.id.startsWith("treatment-")) return treatmentInformation(language, validatedContext, q, "website");
+    if (validatedContext.id.startsWith("treatment-group-")) return treatmentGroupInformation(language, validatedContext, q, categories, "website");
+    if (validatedContext.id.startsWith("treatment-")) {
+      if (/^(?:more|tell me more|more details)[?!.\s]*$/.test(q) && state.stage === "details") {
+        return reply(language === "fil"
+          ? "Iyan ang buong published description sa ngayon. Puwede kong ipakita ang displayed price o related options; ang ibang treatment details ay iko-confirm ng clinic."
+          : "That's the full published description for now. I can show the displayed price or related options; the clinic can confirm any other treatment details.",
+        { contextId: validatedContext.id, stage: "clarify" });
+      }
+      if (/^(?:more|tell me more|more details)[?!.\s]*$/.test(q) && state.stage === "clarify") {
+        return treatmentInformation(language, validatedContext, "price", "website", categories);
+      }
+      const affirmative = /^(?:yes|yeah|yep|sure|okay|ok|oo|opo|sige)[?!.\s]*$/.test(q);
+      const optionsRequested = /\b(options?|choices?|alternatives?)\b/.test(q);
+      if (affirmative && state.stage && state.stage !== "overview") {
+        return reply(language === "fil"
+          ? "Gusto mo bang makita ang displayed price, ibang options, o may specific detail kang gustong linawin?"
+          : "Would you like the displayed price, related options, or a specific detail clarified?",
+        { contextId: validatedContext.id, stage: "clarify" });
+      }
+      if ((affirmative || optionsRequested) && !/\b(prices?|magkano|cost|package)\b/.test(q)) {
+        const current = categories.flatMap((category) => category.groups.flatMap((group) => group.treatments))
+          .find((treatment) => `treatment-${treatment.slug}` === validatedContext.id);
+        const group = categories.flatMap((category) => category.groups).find((item) => item.treatments.some((treatment) => treatment.slug === current?.slug));
+        const related = group?.treatments.filter((treatment) => !/hair\s*removal/i.test(current?.name ?? "") || /hair\s*removal/i.test(treatment.name)) ?? [];
+        const options = related.slice(0, 6).map((treatment) => byId.get(`treatment-${treatment.slug}`)).filter((entry): entry is Entry => Boolean(entry));
+        if (options.length > 1) return treatmentOptionsInformation(language, options, q, "website", categories);
+        return treatmentInformation(language, validatedContext, "price", "website", categories);
+      }
+      return treatmentInformation(language, validatedContext, q, "website", categories);
+    }
     return combineEntries([validatedContext], "website");
   }
+  if (/^(?:both|all|pareho|lahat|show (?:me )?options?)[?!.\s]*$/.test(q)) {
+    const listing = catalogPage(categories, language);
+    return listing ? reply(listing.text, { contextId: listing.contextId, stage: "options" }) : reply(language === "fil" ? "Aling treatments ang gusto mong makita?" : "Which treatments would you like to see?");
+  }
+  if (/^(?:no|no thanks|hindi|huwag|wag)[!?.\s]*$/.test(q)) return reply(language === "fil" ? "Sige. Sabihin mo lang kung may iba kang gustong malaman." : "Of course. Let me know if you'd like to explore something else.");
+  if (/^(?:next|more|show more|what else|tell me more)[?!.\s]*$/.test(q)) return reply(language === "fil" ? "Aling treatment o category ang gusto mong balikan?" : "Which treatment or category would you like to continue with?");
+  if (/^(?:thank you|thanks|salamat|thank you po|salamat po)[!?.\s]*$/.test(q)) return reply(language === "fil" ? "Walang anuman! May iba ka pa bang gustong malaman tungkol sa Aesthera Mère?" : "You're welcome! Is there anything else you'd like to know about Aesthera Mère?");
+  if (/^(?:no thanks|no thank you|wala na|okay na)[!?.\s]*$/.test(q)) return reply(language === "fil" ? "Sige! Nandito lang ako kung may iba ka pang tanong." : "Of course. I'm here if you have another question.");
   if (/(?:doctor|doktor).*(?:acne|pimple|taghiyawat|breakout)|(?:acne|pimple|taghiyawat|breakout).*(?:doctor|doktor)/.test(q)) {
     return doctorForConcern(language, doctors, "dr-raine");
   }
@@ -525,16 +838,48 @@ export async function answerQuestion(message: string, contextId?: string): Promi
     const hairEntry = byId.get("treatment-thera-prp-regenerative-therapy-hair");
     if (hairEntry) return hairConcern(language, hairEntry);
   }
-  const approvedTreatments = treatmentCategories.flatMap((category) => category.groups.flatMap((group) => group.treatments));
+  const broadCategory = categories.find((category) => {
+    const name = normalizeSearchText(category.name);
+    return normalizeSearchText(q).includes(name) && !category.groups.some((group) =>
+      group.treatments.some((treatment) => normalizeSearchText(q).includes(normalizeSearchText(treatment.name))));
+  });
+  if (broadCategory) {
+    const groups = broadCategory.groups.slice(0, 6).map((group) => `• **${group.title}**`).join("\n");
+    return reply(language === "fil"
+      ? `Yes, may **${broadCategory.name}** treatments ang Aesthera Mère. Kasama sa options ang:\n\n${groups}\n\nAlin dito ang gusto mong malaman para maibigay ko ang tamang details at displayed price?`
+      : `Yes, Aesthera Mère offers **${broadCategory.name}** treatments. Options include:\n\n${groups}\n\nWhich one would you like to know more about? I can share its details and displayed price.`);
+  }
+  const namedGroup = categories.flatMap((category) => category.groups)
+    .find((group) => normalizeSearchText(q).includes(normalizeSearchText(group.title)));
+  if (namedGroup && !asksPromotionOverview(q)) {
+    const groupEntry = byId.get(`treatment-group-${namedGroup.slug}`);
+    if (groupEntry) return treatmentGroupInformation(language, groupEntry, q, categories, "website");
+  }
+  if (!asksPromotionOverview(q) && /\bbotox\b/.test(q)) {
+    const botoxGroup = categories.flatMap((category) => category.groups).find((group) => /\bbotox\b/i.test(group.title));
+    const groupEntry = botoxGroup && byId.get(`treatment-group-${botoxGroup.slug}`);
+    if (groupEntry) return treatmentGroupInformation(language, groupEntry, q, categories, "website");
+  }
+  const approvedTreatments = allTreatments;
   const namedScores = approvedTreatments.map((treatment) => {
     const aliases = buildTreatmentAliases(treatment);
-    const explicitlyPresent = aliases.some((alias) => alias.length >= 3 && normalizeSearchText(q).includes(alias));
+    const explicitlyPresent = aliases.some((alias) => alias.length >= 3 && containsTreatmentPhrase(q, alias));
     return { treatment, score: explicitlyPresent ? treatmentMatchScore(q, treatment.name, aliases) : 0 };
   });
   const highestNamedScore = Math.max(0, ...namedScores.map(({ score }) => score));
+  const comparingTreatments = /\b(?:vs\.?|versus|compare|comparison|difference|different|kaysa|kumpara|pagkakaiba)\b/.test(q);
+  const namesMultipleOptions = /\b(?:and|or|at|o)\b/.test(q) && namedScores.filter(({ score }) => score >= 5).length >= 2;
   let explicitlyNamedTreatments = namedScores
-    .filter(({ score }) => score > 0 && score >= highestNamedScore)
+    .filter(({ score }) => score > 0 && ((comparingTreatments || namesMultipleOptions) ? score >= 5 : score >= highestNamedScore))
     .map(({ treatment }) => treatment);
+  const fullNameMatches = approvedTreatments.filter((treatment) => containsTreatmentPhrase(q, treatment.name));
+  if (fullNameMatches.length > 1) explicitlyNamedTreatments = fullNameMatches;
+  if (fullNameMatches.length === 1) {
+    const remainder = normalizeSearchText(q).replace(normalizeSearchText(fullNameMatches[0].name), "");
+    const mentionsAnotherTreatment = approvedTreatments.some((treatment) => treatment.slug !== fullNameMatches[0].slug
+      && buildTreatmentAliases(treatment).some((alias) => containsTreatmentPhrase(remainder, alias)));
+    if (!mentionsAnotherTreatment) explicitlyNamedTreatments = fullNameMatches;
+  }
   if (explicitlyNamedTreatments.length > 2) {
     for (const anchor of explicitlyNamedTreatments) {
       const purpose = normalizeSearchText(anchor.name).split(" ").slice(1).join(" ");
@@ -552,35 +897,67 @@ export async function answerQuestion(message: string, contextId?: string): Promi
   const explicitEntries = explicitlyNamedTreatments
     .map((treatment) => byId.get(`treatment-${treatment.slug}`))
     .filter((entry): entry is Entry => Boolean(entry));
-  const asksPromotion = /\b(promo|promos|promotion|discount|deal|offer|sale)\b/.test(q);
+  const asksPromotion = asksPromotionOverview(q);
   if (!asksPromotion && explicitEntries.length === 1) {
-    return treatmentInformation(language, explicitEntries[0], q, "website", isBookingIntent(q));
+    const chosen = explicitlyNamedTreatments[0];
+    if (validTopic === explicitEntries[0].id && isStandaloneTreatmentName(q, chosen)) {
+      if (state.stage === "overview" || state.stage === "clarify") return treatmentInformation(language, explicitEntries[0], "details", "website", categories);
+      if (state.stage === "details") return treatmentInformation(language, explicitEntries[0], "price", "website", categories);
+      if (state.stage === "price") return reply(language === "fil"
+        ? `Naipakita ko na ang overview at displayed price ng **${chosen.name}**. Aling bahagi ang gusto mong linawin? Puwede ko ring ulitin ang details.`
+        : `We've covered **${chosen.name}** and its displayed price. Which part would you like me to clarify? I can also repeat the details.`, { contextId: explicitEntries[0].id, stage: "clarify" });
+    }
+    return treatmentInformation(language, explicitEntries[0], q, "website", categories, isBookingIntent(q));
   }
   if (!asksPromotion && explicitEntries.length > 1) {
-    return treatmentOptionsInformation(language, explicitEntries.slice(0, 8), q, "website", isBookingIntent(q));
+    if (comparingTreatments && explicitEntries.length <= 3) return treatmentComparisonInformation(language, explicitEntries, categories);
+    return treatmentOptionsInformation(language, explicitEntries.slice(0, 8), q, "website", categories, isBookingIntent(q));
   }
-  const facialTreatments = treatmentCategories.flatMap((category) => category.groups.flatMap((group) =>
+  const facialTreatments = categories.flatMap((category) => category.groups.flatMap((group) =>
     group.treatments.filter((treatment) => Boolean(treatment.collection)),
   ));
+  if (!asksPromotionOverview(q) && /\b(cheapest|lowest|most affordable|pinakamura|pinaka mura|mura)\b/.test(q) && /\b(facial|facials|facail|pacial)\b/.test(q)) {
+    const priced = facialTreatments.map((treatment) => ({ treatment, amount: Number(treatment.price.match(/₱([\d,]+)/)?.[1].replaceAll(",", "")) }))
+      .filter(({ treatment, amount }) => treatment.priceLabel === "Per session" && Number.isFinite(amount));
+    const lowest = priced.length ? Math.min(...priced.map(({ amount }) => amount)) : undefined;
+    if (lowest !== undefined) {
+      const names = priced.filter(({ amount }) => amount === lowest).map(({ treatment }) => `**${treatment.name}**`).join(" and ");
+      return reply(language === "fil"
+        ? `Base sa current displayed per-session prices, ${names} ang pinakamura sa facials sa **${peso(lowest)} per session**. Iko-confirm pa rin ng clinic ang final price at kung angkop ito sa concern mo.`
+        : `Based on the current displayed per-session prices, ${names} is the lowest-priced facial at **${peso(lowest)} per session**. The clinic will confirm the final price and whether it suits your concern.`);
+    }
+  }
   const namesSpecificFacial = facialTreatments.some((treatment) =>
     buildTreatmentAliases(treatment).some((alias) => normalizeSearchText(q).includes(alias)),
   );
   const asksFacialPrice = /\b(magkano|price|prices|pricing|cost|how much)\b/.test(q) && /\b(facial|facials|facail|fascial|pacial)\b/.test(q);
   const asksFacialOptions = /\b(facial|facials|facail|fascial|pacial)\b/.test(q)
-    && /\b(ano|anong|which|what|options?|available|meron|may|maganda|recommend|list)\b/.test(q);
+    && /\b(ano|anong|which|what|options?|available|meron|may|maganda|recommend|list|have|offer)\b/.test(q);
   if (!namesSpecificFacial && (asksFacialPrice || asksFacialOptions || /^(?:facial|facials)\??$/.test(q))) {
-    return facialOptionsInformation(language, asksFacialPrice);
+    return facialOptionsInformation(language, asksFacialPrice, categories);
   }
-  if (asksGeneralPriceList(q)) return generalPriceListInformation(language);
+  if (asksGeneralPriceList(q)) return generalPriceListInformation(language, categories);
   if (/^(hi|hello|hey|kumusta|good (morning|afternoon|evening))[!.\s]*$/.test(q)) {
     return reply(language === "fil"
       ? "Hello! Maaari kang magtanong sa Filipino o English tungkol sa Aesthera Mère treatments, displayed prices, current promos, doctors, clinic hours, location, o booking."
       : "Hello! You can ask me directly about Aesthera Mère's treatments, displayed prices, current promos, doctors, clinic hours, location, or booking.");
   }
   if (asksDoctorOverview(q)) return doctorOverview(language, doctors);
+  if (asksPromotionOverview(q) && promosAvailable) {
+    const namedTreatment = categories.flatMap((category) => category.groups.flatMap((group) => group.treatments))
+      .find((treatment) => buildTreatmentAliases(treatment).some((alias) => alias.length >= 5 && normalizeSearchText(q).includes(alias)));
+    if (namedTreatment) {
+      const exact = publicPromos.find((promo) => normalizeSearchText([promo.title, promo.subtitle, promo.description, ...promo.inclusions].join(" ")).includes(normalizeSearchText(namedTreatment.name)));
+      if (exact) return reply(`**${exact.title}:** **${exact.promoPriceLabel || peso(exact.promoPrice) || "price confirmed by the clinic"}**\n\n${exact.description}\n\nThe clinic confirms eligibility and final terms when booking.`);
+      const related = /\b(diode|ipl|laser)\b/.test(q) ? publicPromos.find((promo) => promo.category === "laser") : undefined;
+      return reply(related
+        ? `I can't confirm a promotion specifically for **${namedTreatment.name}**. Aesthera Mère currently displays a broader **${related.title}** offer at **${related.promoPriceLabel || peso(related.promoPrice)}** for selected services, but its published details do not confirm that ${namedTreatment.name} is included. The clinic can check the current inclusions for you.`
+        : `I can't confirm a current promotion specifically for **${namedTreatment.name}** from the published offers. You can ask the clinic to check the latest eligibility and terms.`);
+    }
+  }
   if (asksPromotionOverview(q)) {
     const answer = byId.get("promos-overview")!.answer;
-    return reply(language === "fil" ? `Narito ang current Aesthera Mère promos:\n${answer.replace(/^Current Aesthera Mère offers:\n/, "")}` : answer);
+    return reply(answer);
   }
   const coreIds = [
     /\b(hours?|open|close|closed|oras|bukas|sarado)\b/.test(q) ? "clinic-hours" : "",
@@ -592,10 +969,6 @@ export async function answerQuestion(message: string, contextId?: string): Promi
 
   if (/(?:sino|who).*(?:doctor|doktor)|(?:doctor|doktor).*(?:list|team|sino)/.test(q)) {
     return doctorOverview(language, doctors);
-  }
-  if (/promo|discount|package|offer|deal/.test(q) && !/aqua|oxy|laser|facial|ultraformer|slimming|prx|nad|lip|sculptra|aptos|tox|drip/.test(q)) {
-    const answer = entries.find((item) => item.id === "promos-overview")!.answer;
-    return reply(language === "fil" ? `Narito ang current Aesthera Mère promos:\n${answer.replace(/^Current Aesthera Mère offers:\n/, "")}` : answer);
   }
   if (/\b(hours?|open|close|closed|oras|bukas|sarado|wednesday|monday|sunday)\b/.test(q)) {
     const answer = entries.find((item) => item.id === "clinic-hours")!.answer;
@@ -614,15 +987,17 @@ export async function answerQuestion(message: string, contextId?: string): Promi
     .map((item) => ({ item, score: treatmentMatchScore(q, item.question, item.aliases) }))
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score);
+  const serviceAvailability = /\b(?:do you|can you)\s+(?:have|offer)|\b(?:may|meron)\s+(?:ba\s+)?(?:kayo|kayong)\b/.test(q) && !asksPromotionOverview(q) && !isBookingIntent(q);
+  if (serviceAvailability && (ranked[0]?.score ?? 0) < 2.5) return unknownService(language);
   let selected: Entry[] = ranked[0]?.item ? [ranked[0].item] : [];
   let mode: AssistantReply["mode"] = "website";
 
   if (process.env.ASSISTANT_DISABLE_AI !== "true" && process.env.GEMINI_API_KEY && process.env.GEMINI_MODEL) {
     const shortlist = [...new Map([
       ...ranked.slice(0, 24).map(({ item }) => [item.id, item] as const),
-      ...entries.filter((item) => ["contact-details", "clinic-hours", "doctors-overview", "promos-overview"].includes(item.id)).map((item) => [item.id, item] as const),
+      ...entries.filter((item) => !serviceAvailability && ["contact-details", "clinic-hours", "doctors-overview", "promos-overview"].includes(item.id)).map((item) => [item.id, item] as const),
     ]).values()].slice(0, 30);
-    const candidates = shortlist.map((item) => ({ id: item.id, question: item.question }));
+    const candidates = shortlist.filter((item) => !serviceAvailability || item.id.startsWith("treatment-")).map((item) => ({ id: item.id, question: item.question }));
     const models = [...new Set([
       process.env.GEMINI_MODEL,
       process.env.GEMINI_FALLBACK_MODEL || "gemini-3.1-flash-lite",
@@ -650,17 +1025,21 @@ export async function answerQuestion(message: string, contextId?: string): Promi
     }
   }
 
-  if (!selected.length || (mode === "website" && !selected[0].id.startsWith("treatment-") && (ranked[0]?.score ?? 0) < 2)) {
+  if (!selected.length || (mode === "website" && (ranked[0]?.score ?? 0) < 2)) {
     if (isBookingIntent(q)) return bookingInformation(language);
+    if (serviceAvailability) return unknownService(language);
     return outOfScope(language);
   }
   const personalConcern = /\b(my|me|i have|i've|ako|akong|akin|aking|sakin|ko|kong|mayroon akong|meron akong)\b/.test(q);
-  if (selected.length === 1 && selected[0].id.startsWith("treatment-") && personalConcern) return treatmentConcern(language, selected[0]);
-  if (selected.length === 1 && selected[0].id.startsWith("treatment-")) {
-    return treatmentInformation(language, selected[0], q, mode, isBookingIntent(q));
+  if (selected.length === 1 && selected[0].id.startsWith("treatment-group-")) {
+    return treatmentGroupInformation(language, selected[0], q, categories, mode);
   }
-  if (selected.length > 1 && selected.every((entry) => entry.id.startsWith("treatment-"))) {
-    return treatmentOptionsInformation(language, selected, q, mode, isBookingIntent(q));
+  if (selected.length === 1 && selected[0].id.startsWith("treatment-") && personalConcern) return treatmentConcern(language, selected[0], categories, q);
+  if (selected.length === 1 && selected[0].id.startsWith("treatment-")) {
+    return treatmentInformation(language, selected[0], q, mode, categories, isBookingIntent(q));
+  }
+  if (selected.length > 1 && selected.every((entry) => entry.id.startsWith("treatment-") && !entry.id.startsWith("treatment-group-"))) {
+    return treatmentOptionsInformation(language, selected, q, mode, categories, isBookingIntent(q));
   }
   // Do not append the clinic's About story to a named doctor's profile when
   // the classifier returns both as matches. They answer different questions.
@@ -670,4 +1049,63 @@ export async function answerQuestion(message: string, contextId?: string): Promi
     if (doctorProfile && !explicitlyAsksClinicStory) return combineEntries([doctorProfile], mode);
   }
   return combineEntries(selected, mode, isBookingIntent(q));
+}
+
+export async function answerQuestion(message: string, contextId?: string): Promise<AssistantReply> {
+  const previous = readAssistantContext(contextId);
+  const result = await answerQuestionCore(message, previous);
+  const { stage, ...publicResult } = result;
+  const language = conversationLanguage(message, previous.language);
+  const raw = result.contextId;
+  const current = readAssistantContext(raw);
+  const previousOptions = previous.options;
+  const selected = raw?.startsWith("treatment-") ? raw.slice(10) : undefined;
+  const preservePair = previousOptions?.length && selected && previousOptions.includes(selected);
+  const options = current.options ?? (preservePair ? previousOptions : undefined);
+  const nextContextId = writeAssistantContext({ language, topicId: raw, options, selected: preservePair ? selected : undefined, catalog: current.catalog, stage });
+  const fallback = { ...publicResult, contextId: nextContextId };
+  // Generation is opt-in and limited to public treatment explanations. Safety,
+  // prices, promotions, availability, and booking keep their server-owned replies.
+  const q = normalizeAssistantText(message);
+  const comparison = /\b(?:compare|comparison|versus|vs\.?|difference|different|kumpara|pagkakaiba)\b/.test(q);
+  const requestedIds = raw?.startsWith("option-set-")
+    ? raw.slice("option-set-".length).split("--").map((slug) => `treatment-${slug}`)
+    : raw?.startsWith("treatment-") && !raw.startsWith("treatment-group-") ? [raw] : [];
+  if (!shouldGenerateGroundedReply({ question: q, enabled: groundedGenerationEnabled(),
+    aiDisabled: process.env.ASSISTANT_DISABLE_AI === "true", hasCredentials: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_MODEL),
+    hasPublicContext: requestedIds.length > 0, consult: result.consult, priority: classifyPriorityIntent(q) !== null,
+    booking: isBookingIntent(q), promo: asksPromotionOverview(q), fallbackHasPrice: result.text.includes("₱"),
+    comparison, detailIntent: stage === "details" || treatmentQuestionIntent(q) === "details" })) return fallback;
+  if (!requestedIds.length || requestedIds.length > 3 || (requestedIds.length > 1 && !comparison)) return fallback;
+  let categories: TreatmentCategory[];
+  try {
+    categories = await getPublicTreatmentCategories();
+  } catch {
+    return fallback;
+  }
+  const publicTreatments = categories.flatMap((category) => category.groups.flatMap((group) => group.treatments.map((treatment) => ({
+    id: `treatment-${treatment.slug}`, name: treatment.name,
+    description: treatment.description,
+    href: `/treatments/${category.slug}/${group.slug}/${treatment.slug}`,
+    treatment,
+  }))));
+  const facts = requestedIds.map((id) => publicTreatments.find((item) => item.id === id));
+  if (facts.some((fact) => !fact) || facts.some((fact) => unconfirmedTreatmentDetail(q, fact!.treatment))) return fallback;
+  // Identical published descriptions do not support a model-written distinction.
+  if (comparison && new Set(facts.map((fact) => fact!.description)).size === 1) return fallback;
+  const approvedFacts: GroundedFact[] = facts.map((fact) => ({ id: fact!.id, name: fact!.name, description: fact!.description, href: fact!.href }));
+  const model = process.env.GEMINI_MODEL;
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!model || !apiKey) return fallback;
+  const text = await generateGroundedReply({ question: message, facts: approvedFacts, language,
+    model, apiKey });
+  if (!text) return fallback;
+  const priceDetails = comparison ? facts.map((fact) => `**${fact!.name} prices**\n${buildTreatmentPriceBlock(fact!.treatment)}`).join("\n\n") : "";
+  const comparisonNote = comparison
+    ? language === "fil"
+      ? "Iko-confirm ng clinic ang pagkakaiba ng options, final price, at kung alin ang angkop sa iyo."
+      : "The clinic can confirm the differences between these options, final prices, and which is appropriate for you."
+    : "";
+  return { ...fallback, text: priceDetails ? `${text}\n\n${priceDetails}\n\n${comparisonNote}` : text, mode: "gemini",
+    sources: approvedFacts.map((fact) => ({ title: fact.name, href: fact.href })) };
 }

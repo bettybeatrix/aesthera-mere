@@ -1,49 +1,52 @@
-import { treatmentCategories } from "@/data/treatments";
-import type { Treatment } from "@/data/treatments";
+import "server-only";
+
+import { createClient } from "@supabase/supabase-js";
+import { cacheLife, cacheTag } from "next/cache";
+import { treatmentCategories, type Treatment, type TreatmentCategory } from "@/data/treatments";
 import type { ManagedTreatment } from "@/types/managed-treatment";
 
-/**
- * Frontend adapter based on the current public treatment catalogue.
- * Replace this adapter with database queries when the backend is ready.
- */
-const now = "2026-11-23T00:00:00.000Z";
-
-const MOCK_TREATMENTS: ManagedTreatment[] = treatmentCategories.flatMap(
-  (category, categoryIndex) =>
-    category.groups.flatMap((group, groupIndex) =>
-      group.treatments.map((treatment, treatmentIndex) => ({
-        ...treatment,
-        id: `${category.slug}-${group.slug}-${treatment.slug}`,
-        categorySlug: category.slug,
-        categoryName: category.name,
-        groupSlug: group.slug,
-        groupName: group.title,
-        isAvailable: true,
-        sortOrder: categoryIndex * 1000 + groupIndex * 100 + treatmentIndex,
-        createdAt: now,
-        updatedAt: now,
-      })),
-    ),
-);
-
-export async function getManagedTreatments(): Promise<ManagedTreatment[]> {
-  return [...MOCK_TREATMENTS].sort((a, b) => a.sortOrder - b.sortOrder);
+function database() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new Error("Supabase treatments configuration is missing.");
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-export type PublicTreatmentShape = Pick<
-  Treatment,
-  | "slug"
-  | "name"
-  | "description"
-  | "price"
-  | "packagePrice"
-  | "priceNote"
-  | "priceLabel"
-  | "image"
-  | "imageAvailable"
-  | "benefits"
-  | "duration"
-  | "sessions"
-  | "downtime"
-  | "collection"
->;
+export async function getManagedTreatments(): Promise<ManagedTreatment[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("treatments");
+  const { data, error } = await database().from("treatments")
+    .select("id,content,is_available,sort_order,created_at,updated_at")
+    .eq("is_deleted", false)
+    .order("sort_order", { ascending: true });
+  if (error) throw new Error(`Unable to load treatments: ${error.code || error.message}`);
+  return data.map((row) => ({
+    ...(row.content as Omit<ManagedTreatment, "id" | "isAvailable" | "sortOrder" | "createdAt" | "updatedAt">),
+    id: row.id,
+    isAvailable: row.is_available,
+    sortOrder: row.sort_order,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }));
+}
+
+export async function getTreatmentCategories(): Promise<TreatmentCategory[]> {
+  const items = await getManagedTreatments();
+  return treatmentCategories.map((category) => ({
+    ...category,
+    groups: category.groups.map((group) => ({
+      ...group,
+      treatments: items
+        .filter((item) => item.isAvailable && item.categorySlug === category.slug && item.groupSlug === group.slug)
+        .map((item): Treatment => ({
+          slug: item.slug, name: item.name, cardDescription: item.cardDescription,
+          description: item.description, price: item.price, packagePrice: item.packagePrice,
+          priceNote: item.priceNote, priceLabel: item.priceLabel, image: item.image,
+          imageAvailable: item.imageAvailable, benefits: item.benefits,
+          duration: item.duration, sessions: item.sessions, downtime: item.downtime,
+          collection: item.collection,
+        })),
+    })).filter((group) => group.treatments.length > 0),
+  })).filter((category) => category.groups.length > 0);
+}

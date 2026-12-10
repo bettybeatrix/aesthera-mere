@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
-import { Geist, Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { BookingProvider } from "@/components/BookingProvider";
@@ -24,16 +23,6 @@ const seasons = localFont({
   display: "swap",
 });
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
   title: "Aesthera Mère | Personalized Aesthetic Care",
   description: "Explore personalized aesthetic treatments, clinic services, and consultations at Aesthera Mère.",
@@ -48,7 +37,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       lang="en"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${montserrat.variable} ${seasons.variable} ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${montserrat.variable} ${seasons.variable} h-full antialiased`}
     >
       <body className="min-h-screen flex flex-col"><BookingProvider treatmentOptions={treatmentOptions}><TreatmentsMenuProvider categories={treatmentNavigation}><PageTransition>{children}</PageTransition><Suspense fallback={null}><WebsiteAssistant /></Suspense></TreatmentsMenuProvider></BookingProvider></body>
     </html>

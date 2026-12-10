@@ -12,7 +12,165 @@ Use the [Aesthera Mère Canva picture collection](https://canva.link/6lewhp5xz0o
 
 ## Development
 
+### Booking request backend
+
+The public booking form posts to `/api/booking-requests`. Apply
+`supabase/migrations/20261207000000_booking_requests.sql` to the Supabase project,
+then set these environment variables in `.env.local` and in deployment settings:
+
+```text
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+SUPABASE_SECRET_KEY=YOUR_SERVER_ONLY_SECRET_KEY
+ADMIN_EMAILS=admin@example.com
+```
+
+The secret key must remain server only. The table has row level security enabled
+and grants no direct access to browser clients. Submitted bookings remain `pending`;
+clinic staff must confirm the schedule. `/api/admin/booking-requests` is prepared
+for the later admin connection. It supports listing requests and changing their
+status only after a valid Supabase Auth bearer token is verified and its confirmed
+email matches `ADMIN_EMAILS`. With no approved email configured, the API denies all
+access. The Appointments, Overview, Calendar, and Patients screens still use
+browser-saved sample records until admin access is implemented. Staff can review
+real requests in the Supabase dashboard in the meantime. If the database or key is
+unavailable, the public booking form shows an error and does not claim the request
+was sent.
+
+### Doctor profile editing
+
+The Doctors admin page saves profile details, availability, additions, and removals
+to Supabase. Portrait and optional homepage card image uploads go to the public
+`doctor-images` storage bucket. Saved profiles appear on the public Doctors page
+and homepage. The preview shows unsaved form changes before publishing.
+
+### Doctor profile table
+
+The Doctors table was created in the Aesthera Mère Supabase project and seeded with
+the three public doctor profiles on December 7, 2026. For a new environment, apply
+`supabase/migrations/20261207020000_doctor_profiles.sql` and then
+`supabase/migrations/20261207030000_doctor_home_cards.sql` in the Supabase SQL
+Editor. Seed the current public profiles with:
+
+```bash
+node --env-file=.env.local scripts/seed-doctor-profiles.mjs
+```
+
+The seed inserts only missing doctor IDs; it does not replace existing rows. Row level
+security is enabled and browser roles have no table access. The public Doctors page
+and homepage doctor cards read published profiles from Supabase on the server. The
+admin editor saves through the server API. Admin access control is still deferred.
+For a new environment, run `node --env-file=.env.local scripts/setup-doctor-storage.mjs`
+to create the image bucket.
+
+### Testimonials
+
+The homepage and `/admin/testimonials` read from the `public.testimonials` table.
+The admin editor saves review text, display name, optional detail and rating, featured
+placement, and review status through `/api/admin/testimonials`. Only approved entries
+appear on the homepage. Hiding or deleting a review removes it from the homepage.
+
+For a new environment, apply
+`supabase/migrations/20261209000000_testimonials.sql` in the Supabase SQL Editor,
+then run `node --env-file=.env.local scripts/seed-testimonials.mjs` to add the eight
+existing website reviews. The seed skips records already in the table. Row level
+security is enabled and browser roles have no direct table access. Admin login is
+still deferred, as with the other live content editors.
+
+### Website content
+
+The Content admin page edits the current FAQ, About copy, contact details, and
+clinic hours in `public.site_content`. Published FAQ entries appear on `/faq`;
+About copy appears on the homepage and `/about`; contact details and hours appear
+on `/contact`, in the footer, and in consultation callouts. The website assistant
+also reads the current FAQ, About story, contact details, and hours. Fixed public
+sections stay published; FAQ entries can be added, moved to draft, or removed.
+
+For a new environment, apply `supabase/migrations/20261209010000_site_content.sql`
+and run `node --env-file=.env.local scripts/seed-content.mjs`. The seed inserts only
+missing entries and preserves current website copy. Privacy Policy and Terms remain
+structured public pages outside this editor. The old care and blog placeholders
+have no public page and are no longer listed as publishable content.
+
+### Treatment results
+
+The Results migration was applied to the Aesthera Mère Supabase project on December
+7, 2026. For a new environment, apply
+`supabase/migrations/20261207040000_treatment_results.sql` in the Supabase SQL
+Editor. It creates the Results table and inserts the seven treatment groups
+already shown on the website. Each before and after photo uses its existing file
+under `public/images/results/photos`; no photos are uploaded to Supabase.
+
+The public Results gallery, matching homepage highlights, and admin Results list
+read published groups from Supabase on the server. The first three combined-image
+homepage highlights remain the existing website assets. For a new project, also run:
+
+```bash
+node --env-file=.env.local scripts/setup-result-storage.mjs
+```
+
+On `/admin/results` on the local site or `https://aesthera-mere.vercel.app`, adding,
+editing, or removing a result saves to Supabase. Replacing a before or after photo
+uploads it to the private `result-images` bucket. The public image route
+serves an uploaded photo only while a published result references it. Existing website
+photos stay under `public/images/results/photos`. Reload the public Results page to
+see saved changes.
+
+### Promotions editor
+
+The Promotions table was created in the Aesthera Mère Supabase project and seeded
+with the current website offers on December 7, 2026. For a new environment,
+apply `supabase/migrations/20261207050000_promotions.sql`, then run:
+
+```bash
+node --env-file=.env.local scripts/seed-promotions.mjs
+node --env-file=.env.local scripts/setup-promotion-storage.mjs
+```
+
+Apply `supabase/migrations/20261209020000_promotion_campaign.sql` for the
+campaign hero shown above the public offers.
+
+The seed inserts only missing offer IDs. Existing website photos stay in
+`public/images/promotions`; newly selected photos are uploaded to the public
+`promotion-images` Supabase Storage bucket. The public Promotions page and homepage
+read published, current offers from Supabase. On `/admin/promotions` on the local site
+or `https://aesthera-mere.vercel.app`, adding or editing a promotion, changing its picture,
+activating or deactivating it, removing it, and editing the campaign hero save to Supabase. Reload a public page
+to see the change. Removed offers are unpublished, so they no longer appear in admin
+or on the public site.
+
+The Promotions and Results write routes accept same-origin requests from the local
+development site and `https://aesthera-mere.vercel.app`. Admin authentication is not
+enabled yet, so anyone who opens those admin pages on the production site can change
+public cards and photos. Booking request data remains protected separately.
+The previous browser-only sign-in screen has been removed until real admin access
+is implemented; visiting `/admin/login` redirects to the admin workspace.
+The "Official Treatment Packages" section below the offer cards is stored in
+`promotion_packages`. Apply `supabase/migrations/20261209030000_promotion_packages.sql`
+and run `node --env-file=.env.local --experimental-strip-types scripts/seed-promotion-packages.mjs`
+in a new environment. The seed uses the existing public package names and prices
+and preserves later edits. Admin package fields mirror the public categories,
+treatment rows, session counts, and prices. The five older offers that were hidden
+from the public page were archived in Supabase so they no longer appear in admin.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+
+### Treatments editor
+
+The Treatments admin page saves treatment names, descriptions, prices, benefits, availability, and photos to `public.treatments`. Public treatment pages, homepage cards, booking options, and navigation read available records from Supabase. Existing category and collection descriptions remain the website reference. Uploaded treatment photos use the public `treatment-images` bucket; existing photos remain in `public/images/treatments`.
+
+For a new Supabase project, apply `supabase/migrations/20261210000000_treatments.sql` in the SQL Editor, then run:
+
+```bash
+node --env-file=.env.local --experimental-strip-types scripts/seed-treatments.mjs
+node --env-file=.env.local scripts/setup-treatment-storage.mjs
+```
+
+The seed inserts missing treatments only. Admin login remains deferred, so anyone who opens the production admin editor can change public treatment content.
+
+### Clinic settings
+
+The Settings page edits the same seven `site_content` records used by the public website: address, phone, regular and closed hours, and Facebook, Instagram, and TikTok links. These values appear on the Contact page, footer, consultation sections, and in the website assistant. The Content editor uses the same records, so edits from either page stay in sync after navigation or reload. The former browser-only clinic settings and booking policy fields were removed because they did not update any public page or booking rule.
 
 ## Getting Started
 

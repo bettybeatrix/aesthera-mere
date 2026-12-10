@@ -98,7 +98,7 @@ export default function CalendarWorkspace() {
       id: `APT-${Date.now().toString().slice(-6)}`,
       date: String(data.get("date")), time: String(data.get("time")),
       client: String(data.get("client") ?? "").trim(), treatment: String(data.get("treatment") ?? "").trim(),
-      doctor: String(data.get("doctor")), type: String(data.get("type")), source: String(data.get("source")),
+      doctor: String(data.get("doctor")), type: String(data.get("type")), consultationType: String(data.get("type")) === "Consultation" ? String(data.get("consultationType")) : undefined, source: String(data.get("source")),
       phone: String(data.get("phone") ?? "").trim(), email: String(data.get("email") ?? "").trim(),
       note: String(data.get("note") ?? "").trim(), status: "Pending",
     };

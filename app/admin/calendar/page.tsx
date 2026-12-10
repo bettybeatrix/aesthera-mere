@@ -1,5 +1,5 @@
-import CalendarWorkspace from "@/components/admin/CalendarWorkspace";
+import CalendarSources from "@/components/admin/CalendarSources";
 
 export default function AdminCalendarPage() {
-  return <CalendarWorkspace />;
+  return <CalendarSources />;
 }

@@ -1,10 +1,12 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import DoctorsContent from "@/app/doctors/DoctorsContent";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import type { DoctorPageProfile } from "@/data/doctor-page";
 import type { DoctorProfile, DoctorProfileInput } from "@/types/doctor";
-import { isRecord, isStringArray, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
 type Props = { initialDoctors: DoctorProfile[] };
 
@@ -15,6 +17,8 @@ const emptyForm: DoctorProfileInput = {
   title: "Aesthetic Physician",
   tagline: "",
   image: "",
+  homeSummary: "",
+  homeImage: "",
   biography: [],
   expertise: [],
   credentials: [],
@@ -24,37 +28,7 @@ const emptyForm: DoctorProfileInput = {
   weeklySchedule: [],
   sortOrder: 99,
 };
-const STORAGE_KEY = "aesthera-admin-doctors-v1";
-
-function isDoctorProfiles(value: unknown): value is DoctorProfile[] {
-  return Array.isArray(value) && value.every((item) =>
-    isRecord(item) &&
-    typeof item.id === "string" &&
-    typeof item.slug === "string" &&
-    typeof item.name === "string" &&
-    typeof item.shortName === "string" &&
-    typeof item.title === "string" &&
-    typeof item.tagline === "string" &&
-    typeof item.image === "string" &&
-    isStringArray(item.biography) &&
-    isStringArray(item.expertise) &&
-    isStringArray(item.credentials) &&
-    isStringArray(item.affiliations) &&
-    (typeof item.leaveStartDate === "string" || item.leaveStartDate === null) &&
-    (typeof item.leaveEndDate === "string" || item.leaveEndDate === null) &&
-    Array.isArray(item.weeklySchedule) &&
-    item.weeklySchedule.every((day) =>
-      isRecord(day) &&
-      typeof day.day === "string" &&
-      typeof day.enabled === "boolean" &&
-      typeof day.startTime === "string" &&
-      typeof day.endTime === "string",
-    ) &&
-    typeof item.sortOrder === "number" &&
-    typeof item.createdAt === "string" &&
-    typeof item.updatedAt === "string",
-  );
-}
+const BLANK_PORTRAIT = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 
 function Icon({ children }: { children: React.ReactNode }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">{children}</svg>;
@@ -69,19 +43,18 @@ function parseLines(value: string) {
 }
 
 export default function DoctorsWorkspace({ initialDoctors }: Props) {
-  const [doctors, setDoctors, , storageError] = useAdminLocalStorage(
-    STORAGE_KEY,
-    initialDoctors,
-    "Doctor changes",
-    isDoctorProfiles,
-  );
+  const router = useRouter();
+  const [doctors, setDoctors] = useState(initialDoctors);
+  const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "available" | "on-leave">("all");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [form, setForm] = useState<DoctorProfileInput>(emptyForm);
   const [imagePreview, setImagePreview] = useState("");
+  const [homeImagePreview, setHomeImagePreview] = useState("");
   const [notice, setNotice] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [doctorPendingDelete, setDoctorPendingDelete] = useState<DoctorProfile | null>(null);
   const [availabilityDoctor, setAvailabilityDoctor] = useState<DoctorProfile | null>(null);
   const [workingSchedule, setWorkingSchedule] = useState<DoctorProfile["weeklySchedule"]>([]);
@@ -119,6 +92,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
     setEditingId(null);
     setForm(emptyForm);
     setImagePreview("");
+    setHomeImagePreview("");
     setNotice("");
     setIsFormOpen(true);
   }
@@ -128,7 +102,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
     setEditingId(null);
     setForm(emptyForm);
     setImagePreview("");
-    setNotice("");
+    setHomeImagePreview("");
   }
 
   function editDoctor(doctor: DoctorProfile) {
@@ -140,6 +114,8 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
       title: doctor.title,
       tagline: doctor.tagline,
       image: doctor.image,
+      homeSummary: doctor.homeSummary,
+      homeImage: doctor.homeImage,
       biography: doctor.biography,
       expertise: doctor.expertise,
       credentials: doctor.credentials,
@@ -150,6 +126,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
       sortOrder: doctor.sortOrder,
     });
     setImagePreview(doctor.image);
+    setHomeImagePreview(doctor.homeImage);
     setNotice("");
     setIsFormOpen(true);
   }
@@ -158,51 +135,72 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  function handleImage(event: React.ChangeEvent<HTMLInputElement>) {
+  const previewDoctors: DoctorPageProfile[] = useMemo(() => {
+    const current = isFormOpen
+      ? editingId
+        ? doctors.map((doctor) => doctor.id === editingId ? { ...doctor, ...form } : doctor)
+        : [...doctors, { ...form, id: "draft-doctor", createdAt: "", updatedAt: "" }]
+      : doctors;
+    return [...current].sort((a, b) => a.sortOrder - b.sortOrder).map((doctor) => ({
+      id: doctor.id, name: doctor.name || "New doctor", shortName: doctor.shortName,
+      title: doctor.title, tagline: doctor.tagline, image: doctor.image || BLANK_PORTRAIT,
+      bio: doctor.biography, expertise: doctor.expertise, credentials: doctor.credentials,
+      affiliations: doctor.affiliations,
+    }));
+  }, [doctors, editingId, form, isFormOpen]);
+
+  function handleImage(event: React.ChangeEvent<HTMLInputElement>, kind: "portrait" | "home") {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setNotice("Please select an image file.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setNotice("Choose a JPG, PNG, or WebP image under 5 MB.");
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       const result = typeof reader.result === "string" ? reader.result : "";
-      setImagePreview(result);
-      update("image", result);
-      setNotice("Portrait selected.");
+      if (kind === "portrait") {
+        setImagePreview(result);
+        update("image", result);
+      } else {
+        setHomeImagePreview(result);
+        update("homeImage", result);
+      }
+      setNotice("Image selected. Save the profile to publish it.");
     };
     reader.readAsDataURL(file);
   }
 
-  function saveDoctor(event: FormEvent<HTMLFormElement>) {
+  async function saveDoctor(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!form.name.trim()) {
-      setNotice("Doctor name is required.");
+    if (!form.name.trim() || !form.image) {
+      setNotice("Doctor name and portrait are required.");
       return;
     }
-    const now = new Date().toISOString();
-    if (editingId) {
-      setDoctors((current) => current.map((doctor) => doctor.id === editingId ? { ...doctor, ...form, updatedAt: now } : doctor));
-      setNotice("Doctor profile updated.");
-    } else {
-      const newDoctor: DoctorProfile = {
-        ...form,
-        id: `doctor-${Date.now()}`,
-        slug: form.slug || form.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
-        createdAt: now,
-        updatedAt: now,
-      };
-      setDoctors((current) => [...current, newDoctor]);
-      setNotice("Doctor profile added.");
+    setSaving(true);
+    try {
+      const response = await fetch("/api/admin/doctors", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editingId ?? undefined, doctor: form }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to save the doctor profile.");
+      const saved = result.doctor as DoctorProfile;
+      setDoctors((current) => editingId
+        ? current.map((doctor) => doctor.id === editingId ? saved : doctor)
+        : [...current, saved]);
+      closeForm();
+      setNotice("Doctor profile saved to Supabase. Reload the public page to see the change.");
+      router.refresh();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to save the doctor profile.");
+    } finally {
+      setSaving(false);
     }
-    setEditingId(null);
-    setForm(emptyForm);
-    setImagePreview("");
-    setIsFormOpen(false);
   }
 
   function openAvailability(doctor: DoctorProfile) {
+    setNotice("");
     setAvailabilityDoctor(doctor);
     setWorkingSchedule(doctor.weeklySchedule);
     setLeaveStartDate(doctor.leaveStartDate ?? "");
@@ -214,29 +212,59 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
     setWorkingSchedule((current) => current.map((item) => item.day === day ? { ...item, ...changes } : item));
   }
 
-  function saveAvailability() {
+  async function saveAvailability() {
     if (!availabilityDoctor) return;
     if ((leaveStartDate && !leaveEndDate) || (!leaveStartDate && leaveEndDate) || (leaveStartDate && leaveEndDate && leaveEndDate < leaveStartDate)) {
       setNotice("Please select a valid leave date range, or clear both dates.");
       return;
     }
-    setDoctors((current) => current.map((item) => item.id === availabilityDoctor.id
-      ? { ...item, weeklySchedule: workingSchedule, leaveStartDate: leaveStartDate || null, leaveEndDate: leaveEndDate || null, updatedAt: new Date().toISOString() }
-      : item));
-    setAvailabilityDoctor(null);
-    setNotice("Availability updated.");
+    setSaving(true);
+    try {
+      const response = await fetch("/api/admin/doctors", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: availabilityDoctor.id, doctor: {
+          ...availabilityDoctor, weeklySchedule: workingSchedule,
+          leaveStartDate: leaveStartDate || null, leaveEndDate: leaveEndDate || null,
+        } }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to save availability.");
+      setDoctors((current) => current.map((item) => item.id === availabilityDoctor.id ? result.doctor as DoctorProfile : item));
+      setAvailabilityDoctor(null);
+      setNotice("Availability saved to Supabase.");
+      router.refresh();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to save availability.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   function removeDoctor(doctor: DoctorProfile) {
+    setNotice("");
     setDoctorPendingDelete(doctor);
   }
 
-  function confirmRemoveDoctor() {
+  async function confirmRemoveDoctor() {
     if (!doctorPendingDelete) return;
-    setDoctors((current) => current.filter((item) => item.id !== doctorPendingDelete.id));
-    if (editingId === doctorPendingDelete.id) closeForm();
-    setDoctorPendingDelete(null);
-    setNotice("Profile removed.");
+    setSaving(true);
+    try {
+      const response = await fetch("/api/admin/doctors", {
+        method: "DELETE", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: doctorPendingDelete.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to remove the doctor profile.");
+      setDoctors((current) => current.filter((item) => item.id !== doctorPendingDelete.id));
+      if (editingId === doctorPendingDelete.id) closeForm();
+      setDoctorPendingDelete(null);
+      setNotice("Doctor profile removed from Supabase and the public website.");
+      router.refresh();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to remove the doctor profile.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -247,10 +275,11 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
             <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">Website management</p>
             <h1 className="mt-2 font-seasons text-[clamp(2.2rem,4vw,3.2rem)] leading-none text-[#4C5534]">Doctors</h1>
           </div>
+          <button type="button" onClick={() => setPreviewOpen(true)} className="min-h-10 rounded-full border border-[#4c5534]/25 px-5 font-montserrat text-[9px] font-semibold uppercase text-[#4c5534]">Preview website</button>
         </div>
       </header>
       <div className="mx-auto max-w-[1280px] px-6 pt-7 md:px-10">
-        {storageError && <p role="alert" className="mb-4 rounded-xl border border-[#9a4d42]/20 bg-[#f7e9e5] px-4 py-3 font-montserrat text-[10px] text-[#8d4a40]">{storageError}</p>}
+        {notice && <p role="status" className="mb-4 rounded-xl border border-[#4c5534]/15 bg-[#edf2ea] px-4 py-3 font-montserrat text-[10px] text-[#4f6442]">{notice}</p>}
 
         <section className="mt-6 grid grid-cols-4 gap-3" aria-label="Doctor profile summary">
           {[["Total profiles", doctors.length], ["Available", doctors.filter((doctor) => !isDoctorOnLeave(doctor)).length], ["On leave", doctors.filter((doctor) => isDoctorOnLeave(doctor)).length]].map(([label, value]) => (
@@ -260,7 +289,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
             </article>
           ))}
           <div className="flex items-center">
-            <button type="button" onClick={startNew} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[18px] bg-[#4C5534] px-5 font-montserrat text-[10px] font-semibold uppercase tracking-[0.1em] text-white transition-colors hover:bg-[#35452F]">
+            <button type="button" onClick={startNew} disabled={saving} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[18px] bg-[#4C5534] px-5 font-montserrat text-[10px] font-semibold uppercase tracking-[0.1em] text-white transition-colors hover:bg-[#35452F] disabled:opacity-50">
               <Icon><path d="M12 5v14M5 12h14" /></Icon> Add doctor
             </button>
           </div>
@@ -309,6 +338,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
                 </div>
                 <button type="button" onClick={closeForm} className="font-montserrat text-[9px] font-bold uppercase text-[#4f6442]">Close</button>
               </div>
+              <p className="mt-3 font-montserrat text-[10px] leading-5 text-[#80755f]">Save doctor details and images to Supabase to update the public website.</p>
   
               <form onSubmit={saveDoctor} className="mt-5 space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -318,6 +348,17 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
                 </div>
   
                 <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase tracking-[0.1em] text-[#80755f]">Tagline</span><input value={form.tagline} onChange={(event) => update("tagline", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 font-montserrat text-xs outline-none focus:border-[#4f6442]" placeholder="Specialties or professional focus" /></label>
+                <div className="grid gap-3 rounded-2xl border border-[#334b39]/10 bg-[#f5f1e7] p-4">
+                  <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.1em] text-[#80755f]">Homepage doctor card</p>
+                  <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase tracking-[0.1em] text-[#80755f]">Short description</span><textarea rows={2} value={form.homeSummary} onChange={(event) => update("homeSummary", event.target.value)} className="w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 py-3 font-montserrat text-xs leading-5 outline-none focus:border-[#4f6442]" /></label>
+                  <div>
+                    <p className="mb-1.5 font-montserrat text-[9px] font-semibold uppercase tracking-[0.1em] text-[#80755f]">Homepage card image (optional)</p>
+                    {homeImagePreview && <div className="relative mb-3 h-28 w-24 overflow-hidden rounded-xl bg-[#e9e4d8]"><Image src={homeImagePreview} alt="Homepage card image preview" fill sizes="96px" className="object-cover" unoptimized={homeImagePreview.startsWith("data:")} /></div>}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Homepage card image" onChange={(event) => handleImage(event, "home")} className="block w-full font-montserrat text-[10px] text-[#80755f] file:mr-3 file:rounded-full file:border-0 file:bg-[#4c5534] file:px-4 file:py-2 file:font-montserrat file:text-[9px] file:font-semibold file:text-white" />
+                    {form.homeImage && <button type="button" onClick={() => { update("homeImage", ""); setHomeImagePreview(""); }} className="mt-2 font-montserrat text-[9px] font-semibold text-[#4c5534]">Use portrait instead</button>}
+                    <p className="mt-2 font-montserrat text-[9px] text-[#80755f]">Uses the profile portrait when no separate image is selected.</p>
+                  </div>
+                </div>
                 <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase tracking-[0.1em] text-[#80755f]">Biography (one paragraph per line)</span><textarea rows={4} value={lines(form.biography)} onChange={(event) => update("biography", parseLines(event.target.value))} className="w-full rounded-xl border border-[#334b39]/15 bg-[#fffcf3] px-3 py-3 font-montserrat text-xs leading-6 outline-none focus:border-[#4f6442]" placeholder="Doctor biography..." /></label>
   
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -330,20 +371,21 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
                 <div className="rounded-2xl border border-dashed border-[#334b39]/20 bg-[#f5f1e7] p-4">
                   <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.1em] text-[#80755f]">Doctor portrait</p>
                   {imagePreview && <div className="relative mt-3 h-40 w-32 overflow-hidden rounded-xl bg-[#e9e4d8]"><Image src={imagePreview} alt="Doctor portrait preview" fill sizes="128px" className="object-cover" unoptimized={imagePreview.startsWith("data:")} /></div>}
-                  <input type="file" accept="image/*" onChange={handleImage} className="mt-3 block w-full font-montserrat text-[10px] text-[#80755f] file:mr-3 file:rounded-full file:border-0 file:bg-[#4c5534] file:px-4 file:py-2 file:font-montserrat file:text-[9px] file:font-semibold file:text-white" />
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => handleImage(event, "portrait")} className="mt-3 block w-full font-montserrat text-[10px] text-[#80755f] file:mr-3 file:rounded-full file:border-0 file:bg-[#4c5534] file:px-4 file:py-2 file:font-montserrat file:text-[9px] file:font-semibold file:text-white" />
                 </div>
   
                 <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#334b39]/10 pt-4">
-                  <button type="submit" className="min-h-11 rounded-full bg-[#4c5534] px-6 font-montserrat text-[10px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-[#3d472a]">{editingId ? "Save changes" : "Add profile"}</button>
+                  <button type="button" onClick={() => setPreviewOpen(true)} className="min-h-11 rounded-full border border-[#4c5534]/25 px-5 font-montserrat text-[9px] font-semibold uppercase text-[#4c5534]">Preview changes</button>
+                  <button type="submit" disabled={saving} className="min-h-11 rounded-full bg-[#4c5534] px-6 font-montserrat text-[10px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-[#3d472a] disabled:opacity-50">{saving ? "Saving…" : editingId ? "Save changes" : "Add profile"}</button>
                 </div>
               </form>
-              {notice && <p role="status" className="mt-4 rounded-xl bg-[#edf2ea] px-4 py-3 font-montserrat text-[9px] leading-5 text-[#4f6442]">{notice}</p>}
             </section>
           )}
         </div>
       {availabilityDoctor && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-[#172119]/55 px-4 py-8 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAvailabilityDoctor(null); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="doctor-availability-title" className="my-auto w-full max-w-[760px] rounded-[24px] border border-[#334b39]/10 bg-[#fffcf3] p-6 shadow-2xl sm:p-8">
+            {notice && <p role="alert" className="mb-4 rounded-xl bg-[#f3e8e2] px-4 py-3 font-montserrat text-xs text-[#8a5148]">{notice}</p>}
             <div className="flex items-start justify-between gap-4">
               <div><p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755f]">Doctor schedule</p><h2 id="doctor-availability-title" className="font-seasons mt-2 text-2xl text-[#4c5534]">Availability</h2><p className="mt-2 font-montserrat text-xs text-[#80755f]">{availabilityDoctor.name}</p></div>
               <button type="button" onClick={() => setAvailabilityDoctor(null)} className="font-montserrat text-[9px] font-bold uppercase text-[#4f6442]">Close</button>
@@ -392,7 +434,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
             </div>
             <div className="mt-7 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button type="button" onClick={() => { setLeaveStartDate(""); setLeaveEndDate(""); }} className="min-h-11 rounded-full border border-[#334b39]/20 px-5 font-montserrat text-[9px] font-semibold uppercase text-[#526557]">Clear leave</button>
-              <button type="button" onClick={saveAvailability} className="min-h-11 rounded-full bg-[#4c5534] px-6 font-montserrat text-[9px] font-semibold uppercase text-white">Save availability</button>
+              <button type="button" onClick={saveAvailability} disabled={saving} className="min-h-11 rounded-full bg-[#4c5534] px-6 font-montserrat text-[9px] font-semibold uppercase text-white disabled:opacity-50">{saving ? "Saving…" : "Save availability"}</button>
             </div>
           </section>
         </div>
@@ -412,6 +454,7 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
             aria-describedby="delete-doctor-description"
             className="w-full max-w-[440px] rounded-[24px] border border-[#334b39]/10 bg-[#fffcf3] p-6 shadow-2xl sm:p-7"
           >
+            {notice && <p role="alert" className="mb-4 rounded-xl bg-[#f3e8e2] px-4 py-3 font-montserrat text-xs text-[#8a5148]">{notice}</p>}
             <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#f3e8e2] text-[#8a5148]">
               <Icon><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6m4-6v6" /></Icon>
             </div>
@@ -435,14 +478,16 @@ export default function DoctorsWorkspace({ initialDoctors }: Props) {
               <button
                 type="button"
                 onClick={confirmRemoveDoctor}
-                className="min-h-11 rounded-full bg-[#8d5148] px-5 font-montserrat text-[9px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-[#754139] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8d5148]"
+                disabled={saving}
+                className="min-h-11 rounded-full bg-[#8d5148] px-5 font-montserrat text-[9px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-[#754139] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8d5148] disabled:opacity-50"
               >
-                Yes, remove profile
+                {saving ? "Removing…" : "Yes, remove profile"}
               </button>
             </div>
           </section>
         </div>
       )}
+      {previewOpen && <div className="fixed inset-0 z-[100] overflow-y-auto bg-[#FFFCF3]" role="dialog" aria-modal="true" aria-label="Doctor changes preview"><div className="sticky top-0 z-[110] flex items-center justify-between gap-3 border-b border-[#80755F]/20 bg-[#293b2e] px-5 py-3 text-white"><p className="font-montserrat text-[10px] font-semibold">Preview · save to publish changes</p><button type="button" onClick={() => setPreviewOpen(false)} className="min-h-9 rounded-full border border-white/30 px-4 font-montserrat text-[9px] font-semibold uppercase">Close preview</button></div><div inert><DoctorsContent doctors={previewDoctors} /></div></div>}
       </div>
     </main>
   );

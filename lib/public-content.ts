@@ -1,14 +1,18 @@
 import type { StaticImageData } from "next/image";
-import { treatmentCategories, type TreatmentCategory } from "@/data/treatments";
-import { treatmentResults, type TreatmentResult } from "@/data/results";
-import { featuredTestimonials, supportingTestimonials } from "@/data/testimonials";
-import { FAQ_ITEMS, type FAQItem } from "@/app/faq/faqData";
-import { doctorPageSeeds, homeDoctorSeeds } from "@/data/doctor-page";
-import { getPromos, PROMOTIONS } from "@/lib/promos";
+import type { TreatmentCategory } from "@/data/treatments";
+import { getTreatmentCategories } from "@/lib/treatments";
+import type { TreatmentResult } from "@/data/results";
+import { getTreatmentResults } from "@/lib/results";
+import { getTestimonials } from "@/lib/testimonials";
+import type { FAQItem } from "@/app/faq/faqData";
+import { getContentEntries, publishedContent } from "@/lib/site-content";
+import type { HomeDoctor } from "@/data/doctor-page";
+import { getDoctorProfiles } from "@/lib/doctors";
+import { getPromos } from "@/lib/promos";
 
 /** Public page data boundary. Current values are the existing frontend seeds. */
 export async function getPublicTreatmentCategories(): Promise<TreatmentCategory[]> {
-  return treatmentCategories;
+  return getTreatmentCategories();
 }
 
 export async function getPublicTreatmentCategory(slug: string) {
@@ -57,38 +61,64 @@ export async function getPublicBookingTreatments(): Promise<BookingTreatmentOpti
 }
 
 export async function getPublicResults(): Promise<TreatmentResult[]> {
-  return treatmentResults;
+  return getTreatmentResults();
 }
 
 export async function getPublicTestimonials() {
-  return { featured: featuredTestimonials, supporting: supportingTestimonials };
+  const approved = (await getTestimonials()).filter((item) => item.status === "approved");
+  return { featured: approved.filter((item) => item.isFeatured), supporting: approved.filter((item) => !item.isFeatured) };
 }
 
 export async function getPublicFAQs(): Promise<FAQItem[]> {
-  return FAQ_ITEMS;
+  return (await getContentEntries()).filter((item) => item.category === "FAQ" && item.status === "published" && item.faqCategory)
+    .map((item) => ({ id: item.id.replace(/^faq-/, ""), category: item.faqCategory!, question: item.title, answer: item.body }));
 }
 
 export async function getPublicDoctorPageProfiles() {
-  return doctorPageSeeds;
+  const profiles = await getDoctorProfiles();
+  return profiles.map((doctor) => ({
+    id: doctor.id,
+    name: doctor.name,
+    shortName: doctor.shortName,
+    title: doctor.title,
+    tagline: doctor.tagline,
+    image: doctor.image,
+    bio: doctor.biography,
+    expertise: doctor.expertise,
+    credentials: doctor.credentials,
+    affiliations: doctor.affiliations,
+  }));
 }
 
-export async function getHomeDoctors() {
-  return homeDoctorSeeds;
+export async function getHomeDoctors(): Promise<HomeDoctor[]> {
+  const profiles = await getDoctorProfiles();
+  return profiles.map((doctor) => ({
+    id: doctor.id,
+    name: doctor.shortName || doctor.name,
+    specialty: doctor.title,
+    credentials: doctor.homeSummary,
+    image: doctor.homeImage || doctor.image,
+  }));
 }
 
 export async function getPublicClinicDetails() {
+  const entries = await getContentEntries();
+  const body = (id: string) => publishedContent(entries, id).body;
+  const phoneDisplay = body("contact-phone");
+  const addressLines = body("contact-address").split("\n").filter(Boolean);
+  const mapQuery = encodeURIComponent(addressLines.join(" "));
   return {
-    addressLines: ["Unit 3 No. 4, Madison Square,", "Pioneer St., Mandaluyong City,", "Metro Manila"],
-    regularHours: ["Monday–Tuesday & Thursday–Sunday", "10:00 AM–8:00 PM"],
-    closedHours: "Wednesday · Closed",
-    phoneDisplay: "+63 918 936 5679",
-    phoneHref: "tel:+639189365679",
-    mapsUrl: "https://www.google.com/maps/place/Aesthera+Mere+Beauty+Creations/@14.570535,121.0493446,17z/data=!4m8!3m7!1s0x3397c9ff0d4effff:0x8f90fb8a8325a1c2!8m2!3d14.5705298!4d121.0519195!9m1!1b1!16s%2Fg%2F11nb_t70wc",
-    mapEmbedUrl: "https://www.google.com/maps?q=14.5705298,121.0519195&z=16&output=embed",
+    addressLines,
+    regularHours: body("clinic-hours-regular").split("\n").filter(Boolean),
+    closedHours: body("clinic-hours-closed"),
+    phoneDisplay,
+    phoneHref: `tel:${phoneDisplay.replace(/[^+\d]/g, "")}`,
+    mapsUrl: `https://www.google.com/maps/search/?api=1&query=${mapQuery}`,
+    mapEmbedUrl: `https://www.google.com/maps?q=${mapQuery}&z=16&output=embed`,
     socialLinks: [
-      { label: "Facebook", href: "https://www.facebook.com/aestheramereph/" },
-      { label: "Instagram", href: "https://www.instagram.com/aestheramereph/" },
-      { label: "TikTok", href: "https://www.tiktok.com/@aestheramere" },
+      { label: "Facebook", href: body("contact-facebook") },
+      { label: "Instagram", href: body("contact-instagram") },
+      { label: "TikTok", href: body("contact-tiktok") },
     ],
   };
 }
@@ -96,7 +126,7 @@ export async function getPublicClinicDetails() {
 export const getPublicPromotions = getPromos;
 
 export async function getHomePromotions() {
-  return PROMOTIONS;
+  return getPromos();
 }
 
 export type HomeResult =

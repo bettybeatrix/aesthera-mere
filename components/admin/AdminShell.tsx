@@ -3,9 +3,8 @@
 import Image from "next/image";
 import { ChevronRightIcon } from "@/components/Icons";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode, type SVGProps } from "react";
-import { ADMIN_LOGIN_PATH, ADMIN_SESSION_KEY, createAdminSession, isAdminSessionActive } from "@/lib/admin-session";
 import AdminHeaderTools from "@/components/admin/AdminHeaderTools";
 
 type IconProps = SVGProps<SVGSVGElement>;
@@ -38,7 +37,7 @@ const navigationSections = [
     label: "Workspace",
     items: [
       { label: "Overview", href: "/admin", icon: dashboardIcon },
-      { label: "Appointments", href: "/admin/appointments", icon: calendarIcon, count: "5" },
+      { label: "Appointments", href: "/admin/appointments", icon: calendarIcon },
       { label: "Calendar", href: "/admin/calendar", icon: calendarIcon },
       { label: "Patients", href: "/admin/patients", icon: peopleIcon },
     ],
@@ -46,6 +45,7 @@ const navigationSections = [
   {
     label: "Website", 
     items: [
+      { label: "Homepage", href: "/admin/homepage", icon: <Icon><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" /></Icon> },
       { label: "Doctors", href: "/admin/doctors", icon: peopleIcon },
       { label: "Treatments", href: "/admin/treatments", icon: <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v10M7 12h10" /></Icon> },
       { label: "Promotions", href: "/admin/promotions", icon: <Icon><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7M2 7h20v5H2zM12 7v14" /></Icon> },
@@ -58,7 +58,6 @@ const navigationSections = [
   {
     label: "Administration",
     items: [
-      { label: "Messages", href: "/admin/messages", icon: <Icon><path d="M4 4h16v12H7l-3 3Z" /></Icon> },
       { label: "Reports", href: "/admin/reports", icon: <Icon><path d="M4 19V9M10 19V5M16 19v-7M22 19V3" /></Icon> },
       // { label: "Users & roles", href: "/admin/users", icon: peopleIcon },
       { label: "Settings", href: "/admin/settings", icon: settingsIcon },
@@ -67,7 +66,7 @@ const navigationSections = [
   },
 ];
 
-function SidebarContent({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
+function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
 
   return (
@@ -106,7 +105,6 @@ function SidebarContent({ onNavigate, onLogout }: { onNavigate?: () => void; onL
                   >
                     <span className={`h-[17px] w-[17px] shrink-0 ${active ? "text-[#58705a]" : "text-[#cdbd9f]"}`}>{item.icon}</span>
                     <span>{item.label}</span>
-                    {item.count && <span className={`ml-auto rounded-full px-2 py-0.5 text-[9px] font-bold ${active ? "bg-[#e7eee4] text-[#3c5540]" : "bg-white/10 text-white/70"}`}>{item.count}</span>}
                   </Link>
                 );
               })}
@@ -128,10 +126,6 @@ function SidebarContent({ onNavigate, onLogout }: { onNavigate?: () => void; onL
             View website
             <ChevronRightIcon className="h-4 w-4" />
           </Link>
-          <button type="button" onClick={onLogout} className="mt-3 flex w-full cursor-pointer items-center justify-between font-montserrat text-[10px] font-semibold uppercase tracking-[0.12em] text-[#f8f4eb]/80 transition-colors hover:text-white">
-            Log out
-            <Icon className="h-4 w-4"><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-6" /></Icon>
-          </button>
         </div>
       </div>
     </div>
@@ -139,62 +133,13 @@ function SidebarContent({ onNavigate, onLogout }: { onNavigate?: () => void; onL
 }
 
 export default function AdminShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
-
-  if (pathname === ADMIN_LOGIN_PATH) return children;
-
-  return <AdminSessionGate>{children}</AdminSessionGate>;
+  return <AdminWorkspaceShell>{children}</AdminWorkspaceShell>;
 }
 
-function AdminSessionGate({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  const [checked, setChecked] = useState(false);
-
-  useEffect(() => {
-    let lastTouch = 0;
-    function signOut() {
-      try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch { /* Storage may be unavailable. */ }
-      setChecked(false);
-      router.replace(ADMIN_LOGIN_PATH);
-    }
-    function checkSession(refresh = false) {
-      try {
-        const saved = sessionStorage.getItem(ADMIN_SESSION_KEY);
-        if (!isAdminSessionActive(saved)) { signOut(); return; }
-        if (saved === "1" || (refresh && Date.now() - lastTouch > 30_000)) {
-          sessionStorage.setItem(ADMIN_SESSION_KEY, createAdminSession());
-          lastTouch = Date.now();
-        }
-        setChecked(true);
-      } catch { signOut(); }
-    }
-    const frame = window.requestAnimationFrame(() => {
-      checkSession();
-    });
-    const onActivity = () => checkSession(true);
-    const onVisible = () => { if (document.visibilityState === "visible") checkSession(true); };
-    for (const event of ["pointerdown", "keydown", "scroll", "pointermove"] as const) window.addEventListener(event, onActivity, { passive: true });
-    document.addEventListener("visibilitychange", onVisible);
-    const interval = window.setInterval(() => checkSession(), 30_000);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.clearInterval(interval);
-      for (const event of ["pointerdown", "keydown", "scroll", "pointermove"] as const) window.removeEventListener(event, onActivity);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [router]);
-
-  function logOut() {
-    try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch { /* Storage may be unavailable. */ }
-    setChecked(false);
-    router.replace(ADMIN_LOGIN_PATH);
-  }
-
-  return checked ? <AdminWorkspaceShell onLogout={logOut}>{children}</AdminWorkspaceShell> : null;
-}
-
-function AdminWorkspaceShell({ children, onLogout }: { children: ReactNode; onLogout: () => void }) {
+function AdminWorkspaceShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const bookingWorkspace = ["/admin", "/admin/appointments", "/admin/calendar", "/admin/patients"].includes(pathname);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -213,14 +158,14 @@ function AdminWorkspaceShell({ children, onLogout }: { children: ReactNode; onLo
   return (
     <div className="min-h-dvh bg-[#f4f1ea] text-[#28332b]">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[252px] xl:block">
-        <SidebarContent onLogout={onLogout} />
+        <SidebarContent />
       </aside>
 
       {menuOpen && (
         <div className="fixed inset-0 z-50 xl:hidden" role="dialog" aria-modal="true" aria-label="Admin navigation">
           <button type="button" className="absolute inset-0 bg-[#172119]/55 backdrop-blur-sm" aria-label="Close admin navigation" onClick={() => setMenuOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-[min(86vw,320px)] shadow-2xl">
-            <SidebarContent onNavigate={() => setMenuOpen(false)} onLogout={onLogout} />
+            <SidebarContent onNavigate={() => setMenuOpen(false)} />
           </aside>
         </div>
       )}
@@ -237,6 +182,7 @@ function AdminWorkspaceShell({ children, onLogout }: { children: ReactNode; onLo
           </div>
         </header>
 
+        {bookingWorkspace && <p className="mx-5 mt-4 rounded-xl border border-[#80755F]/20 bg-[#F7F2E8] px-4 py-3 font-montserrat text-[10px] leading-5 text-[#4C5534] sm:mx-8 lg:mx-10">The sample schedule is saved in this browser. Website booking requests appear separately in Appointments and Calendar with authorized clinic access.</p>}
         {children}
       </div>
     </div>

@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { FAQ_CATEGORIES } from "@/app/faq/faqData";
 import type { ContentCategory, ContentEntry, ContentStatus } from "@/types/content";
-import { isRecord, useAdminLocalStorage } from "@/lib/admin-local-storage";
 
 type Props = { initialEntries: ContentEntry[] };
 type FormState = Omit<ContentEntry, "id" | "updatedAt">;
@@ -10,33 +11,16 @@ type FormState = Omit<ContentEntry, "id" | "updatedAt">;
 const categories: ContentCategory[] = [
   "About Us",
   "FAQ",
-  "Pre-Treatment Care",
-  "Post-Treatment Care",
-  "Blog Posts",
-  "Privacy Policy",
-  "Terms & Conditions",
   "Contact Details",
   "Clinic Hours",
 ];
-const STORAGE_KEY = "aesthera-admin-content-v1";
-
-function isContentEntries(value: unknown): value is ContentEntry[] {
-  return Array.isArray(value) && value.every((item) =>
-    isRecord(item) &&
-    typeof item.id === "string" &&
-    categories.some((category) => category === item.category) &&
-    typeof item.title === "string" &&
-    typeof item.body === "string" &&
-    (item.status === "published" || item.status === "draft") &&
-    typeof item.updatedAt === "string",
-  );
-}
 
 const emptyForm: FormState = {
-  category: "About Us",
+  category: "FAQ",
   title: "",
   body: "",
   status: "draft",
+  faqCategory: "Appointments",
 };
 
 function Icon({ children }: { children: React.ReactNode }) {
@@ -54,12 +38,9 @@ function statusClass(status: ContentStatus) {
 }
 
 export default function ContentWorkspace({ initialEntries }: Props) {
-  const [items, setItems, , storageError] = useAdminLocalStorage(
-    STORAGE_KEY,
-    initialEntries,
-    "Website content changes",
-    isContentEntries,
-  );
+  const router = useRouter();
+  const [items, setItems] = useState(initialEntries);
+  const [saving, setSaving] = useState(false);
   const [activeCategory, setActiveCategory] = useState<ContentCategory | "All">("All");
   const [query, setQuery] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -88,16 +69,16 @@ export default function ContentWorkspace({ initialEntries }: Props) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  function openAdd(category: ContentCategory = activeCategory === "All" ? "About Us" : activeCategory) {
+  function openAdd() {
     setEditingId(null);
-    setForm({ ...emptyForm, category });
+    setForm(emptyForm);
     setFormOpen(true);
     setNotice("");
   }
 
   function openEdit(item: ContentEntry) {
     setEditingId(item.id);
-    setForm({ category: item.category, title: item.title, body: item.body, status: item.status });
+    setForm({ category: item.category, title: item.title, body: item.body, status: item.status, faqCategory: item.faqCategory });
     setFormOpen(true);
     setNotice("");
   }
@@ -108,43 +89,56 @@ export default function ContentWorkspace({ initialEntries }: Props) {
     setForm(emptyForm);
   }
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function persist(content: FormState, id?: string) {
+    const response = await fetch("/api/admin/content", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, content }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Unable to save content.");
+    return result.content as ContentEntry;
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form.title.trim() || !form.body.trim()) {
       setNotice("A title and content are required.");
       return;
     }
 
-    if (editingId) {
-      setItems((current) => current.map((item) =>
-        item.id === editingId ? { ...item, ...form, title: form.title.trim(), body: form.body.trim() } : item
-      ));
-    } else {
-      setItems((current) => [...current, {
-        ...form,
-        id: `content-${Date.now()}`,
-        title: form.title.trim(),
-        body: form.body.trim(),
-        updatedAt: "Just now",
-      }]);
-    }
-
-    closeForm();
-    setNotice("Content entry updated.");
+    setSaving(true);
+    try {
+      const saved = await persist(form, editingId ?? undefined);
+      setItems((current) => editingId ? current.map((item) => item.id === editingId ? saved : item) : [...current, saved]);
+      closeForm(); setNotice("Website content saved to Supabase."); router.refresh();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to save content."); }
+    finally { setSaving(false); }
   }
 
-  function setStatus(item: ContentEntry, status: ContentStatus) {
-    setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, status } : entry));
-    setNotice(status === "published"
-      ? "Page status set to Published in the workspace."
-      : "Page status set to Draft.");
+  async function setStatus(item: ContentEntry, status: ContentStatus) {
+    setSaving(true);
+    try {
+      const saved = await persist({ category: item.category, title: item.title, body: item.body, status, faqCategory: item.faqCategory }, item.id);
+      setItems((current) => current.map((entry) => entry.id === item.id ? saved : entry));
+      setNotice(status === "published" ? "FAQ published on the website." : "FAQ moved to draft and hidden from the website.");
+      router.refresh();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to update the FAQ."); }
+    finally { setSaving(false); }
   }
 
-  function remove() {
+  async function remove() {
     if (!pendingDelete) return;
-    setItems((current) => current.filter((item) => item.id !== pendingDelete.id));
-    setPendingDelete(null);
-    setNotice("Content entry removed.");
+    setSaving(true);
+    try {
+      const response = await fetch("/api/admin/content", {
+        method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: pendingDelete.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to remove the FAQ.");
+      setItems((current) => current.filter((item) => item.id !== pendingDelete.id));
+      setPendingDelete(null); setNotice("FAQ removed from Supabase and the website."); router.refresh();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to remove the FAQ."); }
+    finally { setSaving(false); }
   }
 
   const formPanel = formOpen ? (
@@ -152,27 +146,26 @@ export default function ContentWorkspace({ initialEntries }: Props) {
       <div className="flex items-start justify-between gap-4 border-b border-[#4C5534]/12 pb-4">
         <div>
           <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.16em] text-[#80755F]">{editingId ? "Edit content" : "New content"}</p>
-          <h2 className="mt-2 font-seasons text-2xl text-[#4C5534]">{editingId ? "Update website content" : "Add website content"}</h2>
+          <h2 className="mt-2 font-seasons text-2xl text-[#4C5534]">{editingId ? "Update website content" : "Add FAQ"}</h2>
         </div>
-        <button type="button" onClick={closeForm} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[9px] font-bold uppercase text-[#718071] transition-colors hover:bg-[#F4F1E8]">Close</button>
+        <button type="button" onClick={closeForm} disabled={saving} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[9px] font-bold uppercase text-[#718071] transition-colors hover:bg-[#F4F1E8] disabled:opacity-50">Close</button>
       </div>
 
       <form onSubmit={save} className="mt-6 grid gap-4">
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block">
-            <span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Content section *</span>
-            <select value={form.category} onChange={(event) => update("category", event.target.value as ContentCategory)} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs outline-none focus:border-[#71835E]">
-              {categories.map((category) => <option key={category} value={category}>{category}</option>)}
-            </select>
+            <span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Content section</span>
+            <input readOnly value={form.category} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#F8F4EB] px-3 font-montserrat text-xs" />
           </label>
           <label className="block">
-            <span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Publishing status</span>
-            <select value={form.status} onChange={(event) => update("status", event.target.value as ContentStatus)} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs outline-none focus:border-[#71835E]">
+            <span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Website status</span>
+            <select value={form.status} disabled={form.category !== "FAQ"} onChange={(event) => update("status", event.target.value as ContentStatus)} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs outline-none focus:border-[#71835E] disabled:bg-[#F8F4EB]">
               <option value="draft">Draft</option>
               <option value="published">Published</option>
             </select>
           </label>
         </div>
+        {form.category === "FAQ" && <label className="block"><span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">FAQ section</span><select value={form.faqCategory} onChange={(event) => update("faqCategory", event.target.value as ContentEntry["faqCategory"])} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs">{FAQ_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>}
         <label className="block">
           <span className="mb-1.5 block font-montserrat text-[9px] font-semibold uppercase text-[#80755F]">Title *</span>
           <input required value={form.title} onChange={(event) => update("title", event.target.value)} className="min-h-11 w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 font-montserrat text-xs outline-none focus:border-[#71835E]" placeholder="Enter a page title or FAQ question" />
@@ -182,7 +175,7 @@ export default function ContentWorkspace({ initialEntries }: Props) {
           <textarea required rows={9} value={form.body} onChange={(event) => update("body", event.target.value)} className="w-full rounded-xl border border-[#4C5534]/18 bg-[#FFFCF3] px-3 py-3 font-montserrat text-xs leading-6 outline-none focus:border-[#71835E]" placeholder="Enter the approved website content..." />
         </label>
         <div className="flex justify-end border-t border-[#4C5534]/12 pt-4">
-          <button type="submit" className="min-h-11 rounded-full bg-[#4C5534] px-6 font-montserrat text-[10px] font-semibold uppercase tracking-[0.1em] text-white transition-colors hover:bg-[#35452F]">{editingId ? "Save changes" : "Add content"}</button>
+          <button type="submit" disabled={saving} className="min-h-11 rounded-full bg-[#4C5534] px-6 font-montserrat text-[10px] font-semibold uppercase tracking-[0.1em] text-white transition-colors hover:bg-[#35452F] disabled:opacity-50">{saving ? "Saving…" : editingId ? "Save changes" : "Add FAQ"}</button>
         </div>
       </form>
     </section>
@@ -196,7 +189,6 @@ export default function ContentWorkspace({ initialEntries }: Props) {
           <p className="font-montserrat text-[9px] font-semibold uppercase tracking-[0.18em] text-[#80755F]">Website management</p>
           <h1 className="mt-2 font-seasons text-[clamp(2.2rem,4vw,3.2rem)] leading-none text-[#4C5534]">Content</h1>
         </header>
-        {storageError && <p role="alert" className="mt-4 rounded-xl border border-[#9a4d42]/20 bg-[#f7e9e5] px-4 py-3 font-montserrat text-[10px] text-[#8d4a40]">{storageError}</p>}
 
         <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Content summary">
           {[
@@ -216,7 +208,7 @@ export default function ContentWorkspace({ initialEntries }: Props) {
           <div className="grid gap-3 border-b border-[#334b39]/10 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <div>
               <h2 className="font-seasons text-2xl text-[#4C5534]">Website content</h2>
-              <p className="mt-1 font-montserrat text-[9px] text-[#80755F]">Choose a section, then edit the content shown on the website.</p>
+              <p className="mt-1 font-montserrat text-[9px] text-[#80755F]">Save changes to Supabase to update the public website.</p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[#80755F]/20 bg-[#F8F4EB] px-3 sm:w-[280px]">
@@ -224,8 +216,8 @@ export default function ContentWorkspace({ initialEntries }: Props) {
                 <span className="sr-only">Search content</span>
                 <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search content..." className="min-w-0 flex-1 bg-transparent font-montserrat text-[10px] outline-none" />
               </label>
-              <button type="button" onClick={() => openAdd()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#4C5534] px-5 font-montserrat text-[9px] font-semibold uppercase tracking-[0.08em] text-white transition-colors hover:bg-[#35452F]">
-                <Icon><path d="M12 5v14M5 12h14" /></Icon> {activeCategory === "All" ? "Add content" : `Add ${activeCategory === "FAQ" ? "FAQ" : activeCategory}`}
+              <button type="button" onClick={() => openAdd()} disabled={saving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#4C5534] px-5 font-montserrat text-[9px] font-semibold uppercase tracking-[0.08em] text-white transition-colors hover:bg-[#35452F] disabled:opacity-50">
+                <Icon><path d="M12 5v14M5 12h14" /></Icon> Add FAQ
               </button>
             </div>
           </div>
@@ -277,14 +269,14 @@ export default function ContentWorkspace({ initialEntries }: Props) {
                         </div>
                         <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
                           <button type="button" onClick={() => openEdit(item)} className="min-h-9 rounded-full border border-[#4C5534]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#4C5534] transition-colors hover:bg-[#E8EEE3]">Edit</button>
-                          {item.status === "published" ? (
-                            <button type="button" onClick={() => setStatus(item, "draft")} className="min-h-9 rounded-full border border-[#80755F]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#80755F] transition-colors hover:bg-[#F1EBDD]">Move to draft</button>
+                          {item.category === "FAQ" && (item.status === "published" ? (
+                            <button type="button" disabled={saving} onClick={() => setStatus(item, "draft")} className="min-h-9 rounded-full border border-[#80755F]/20 px-4 font-montserrat text-[8px] font-bold uppercase text-[#80755F] transition-colors hover:bg-[#F1EBDD] disabled:opacity-50">Move to draft</button>
                           ) : (
-                            <button type="button" onClick={() => setStatus(item, "published")} className="min-h-9 rounded-full bg-[#4C5534] px-4 font-montserrat text-[8px] font-bold uppercase text-white transition-colors hover:bg-[#35452F]">Publish</button>
-                          )}
-                          <button type="button" onClick={() => setPendingDelete(item)} aria-label={`Delete content: ${item.title}`} className="grid h-9 w-9 place-items-center rounded-full border border-[#8A5148]/20 text-[#8A5148] transition-colors hover:bg-[#F5E9E4]">
+                            <button type="button" disabled={saving} onClick={() => setStatus(item, "published")} className="min-h-9 rounded-full bg-[#4C5534] px-4 font-montserrat text-[8px] font-bold uppercase text-white transition-colors hover:bg-[#35452F] disabled:opacity-50">Publish</button>
+                          ))}
+                          {item.category === "FAQ" && <button type="button" disabled={saving} onClick={() => setPendingDelete(item)} aria-label={`Delete content: ${item.title}`} className="grid h-9 w-9 place-items-center rounded-full border border-[#8A5148]/20 text-[#8A5148] transition-colors hover:bg-[#F5E9E4] disabled:opacity-50">
                             <Icon><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3" /></Icon>
-                          </button>
+                          </button>}
                         </div>
                       </div>
                     </article>
@@ -302,7 +294,7 @@ export default function ContentWorkspace({ initialEntries }: Props) {
       </div>
 
       {formOpen && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#25291f]/55 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeForm(); }}>
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#25291f]/55 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) closeForm(); }}>
           <div className="max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-[24px] shadow-2xl">{formPanel}</div>
         </div>
       )}
@@ -315,7 +307,7 @@ export default function ContentWorkspace({ initialEntries }: Props) {
             <p className="mt-3 font-montserrat text-xs leading-6 text-[#80755F]">Remove “{pendingDelete.title}” from the content list?</p>
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" onClick={() => setPendingDelete(null)} className="min-h-10 rounded-full border border-[#4C5534]/20 px-5 font-montserrat text-[9px] font-semibold uppercase text-[#4C5534]">Cancel</button>
-              <button type="button" onClick={remove} className="min-h-10 rounded-full bg-[#8A5148] px-5 font-montserrat text-[9px] font-semibold uppercase text-white">Delete</button>
+              <button type="button" onClick={remove} disabled={saving} className="min-h-10 rounded-full bg-[#8A5148] px-5 font-montserrat text-[9px] font-semibold uppercase text-white disabled:opacity-50">{saving ? "Deleting…" : "Delete"}</button>
             </div>
           </section>
         </div>

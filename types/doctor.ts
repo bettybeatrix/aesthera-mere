@@ -13,6 +13,8 @@ export interface DoctorProfile {
   title: string;
   tagline: string;
   image: string;
+  homeSummary: string;
+  homeImage: string;
   biography: string[];
   expertise: string[];
   credentials: string[];

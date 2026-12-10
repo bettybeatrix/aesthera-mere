@@ -46,23 +46,6 @@ export interface PromoCard {
   isActive?: boolean;
 }
 
-export interface PricingRow {
-  name: string;
-  regular: number;
-  promo: number;
-  package: number;
-  effective: number;
-}
-
-export interface PricingTable {
-  id: string;
-  title: string;
-  subtitle: string;
-  packageType: "5+1" | "10+2";
-  rows: PricingRow[];
-}
-
-
 export interface PromoCampaignSettings {
   eyebrow: string;
   headlineLine1: string;

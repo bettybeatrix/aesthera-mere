@@ -1,10 +1,10 @@
 import TestimonialsWorkspace from "@/components/admin/TestimonialsWorkspace";
-import { allTestimonials } from "@/data/testimonials";
+import { getTestimonials } from "@/lib/testimonials";
 
 export const metadata = {
   title: "Testimonials | Aesthera Mère Admin",
 };
 
-export default function AdminTestimonialsPage() {
-  return <TestimonialsWorkspace initialTestimonials={allTestimonials} />;
+export default async function AdminTestimonialsPage() {
+  return <TestimonialsWorkspace initialTestimonials={await getTestimonials()} />;
 }

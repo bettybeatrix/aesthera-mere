@@ -1,0 +1,51 @@
+import "server-only";
+
+import { createClient } from "@supabase/supabase-js";
+import { io } from "next/cache";
+import type { ResultPhoto, TreatmentResult } from "@/data/results";
+
+type ResultRow = {
+  id: string;
+  title: string;
+  photos: unknown;
+  source_pages: number[];
+  label_evidence: string;
+};
+
+function isResultPhoto(value: unknown): value is ResultPhoto {
+  if (!value || typeof value !== "object") return false;
+  const photo = value as Record<string, unknown>;
+  return typeof photo.before === "string" && typeof photo.after === "string" &&
+    typeof photo.view === "string" &&
+    (photo.layout === undefined || photo.layout === "stacked");
+}
+
+export async function getTreatmentResults(): Promise<TreatmentResult[]> {
+  await io();
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new Error("Supabase results configuration is missing.");
+
+  const db = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await db.from("treatment_results")
+    .select("id,title,photos,source_pages,label_evidence")
+    .eq("is_published", true)
+    .order("sort_order", { ascending: true })
+    .order("id", { ascending: true });
+  if (error) throw new Error(`Unable to load treatment results: ${error.code || error.message}`);
+
+  return (data as ResultRow[]).map((row) => {
+    if (!Array.isArray(row.photos) || !row.photos.every(isResultPhoto)) {
+      throw new Error(`Invalid result photos for ${row.id}.`);
+    }
+    return {
+      id: row.id,
+      title: row.title,
+      photos: row.photos,
+      sourcePages: row.source_pages,
+      labelEvidence: row.label_evidence,
+    };
+  });
+}

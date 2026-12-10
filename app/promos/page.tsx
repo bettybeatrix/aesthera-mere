@@ -7,14 +7,8 @@ import Consultation from "@/components/Consultation";
 import PromoHeroSlideshow from "./PromoHeroSlideshow";
 import PromosList from "./PromosList";
 import { getPromos } from "@/lib/promos";
-
-const archivedPromoIds = new Set([
-  "ultraformer-mpt",
-  "glass-skin-juvetox",
-  "thera-luhilo-snow",
-  "lemon-bottle-slimming",
-  "botox-theratox",
-]);
+import { getPromoCampaign } from "@/lib/promo-campaign";
+import { getPromotionPackages } from "@/lib/promotion-packages";
 
 export const metadata: Metadata = {
   title: "Promos & Packages | Aesthera Mère Beauty Creations",
@@ -28,7 +22,7 @@ export default function PromosPage() {
       <Navbar />
 
       <main className="bg-[#FFFCF3] text-[#4C5534]">
-        <PromosHero />
+        <Suspense fallback={null}><PromosHero /></Suspense>
         <Suspense fallback={<PromosPageFallback />}>
           <PromosContent />
         </Suspense>
@@ -39,7 +33,8 @@ export default function PromosPage() {
   );
 }
 
-function PromosHero() {
+async function PromosHero() {
+  const campaign = await getPromoCampaign();
   return (
     <section
       aria-labelledby="promos-heading"
@@ -54,22 +49,21 @@ function PromosHero() {
         <div className="max-w-[680px]">
           <p className="font-montserrat flex items-center gap-4 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#E1C48B]">
             <span aria-hidden="true" className="h-px w-9 bg-current" />
-            The Holiday Treat
+            {campaign.eyebrow}
           </p>
 
           <h1 id="promos-heading" className="font-bodoni mt-4 text-[clamp(2.5rem,4.35vw,4.65rem)] font-normal leading-[1.04] tracking-[-0.025em]">
-            Celebrate the season
-            <em className="block text-[#E1C48B]">with a little glow.</em>
+            {campaign.headlineLine1}
+            <em className="block text-[#E1C48B]">{campaign.headlineLine2}</em>
           </h1>
 
           <p className="font-montserrat mt-5 max-w-[390px] text-sm leading-relaxed md:text-[15px]">
-            Indulge in the beauty of the season with exclusive offers on our
-            signature aesthetic and wellness treatments.
+            {campaign.description}
           </p>
 
         </div>
 
-        <PromoHeroSlideshow />
+        <PromoHeroSlideshow firstImage={campaign.heroImage} />
       </div>
     </section>
   );
@@ -81,12 +75,13 @@ async function PromosContent() {
   // build-time prerendering.
   await connection();
 
-  const promos = await getPromos();
+  const [promos, packages] = await Promise.all([getPromos(), getPromotionPackages()]);
 
   return (
     <>
       <PromosList
-        promos={promos.filter((promo) => !archivedPromoIds.has(promo.id))}
+        promos={promos}
+        packages={packages}
       />
 
       <Consultation />

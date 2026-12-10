@@ -36,6 +36,8 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
 }) {
   const [active, setActive] = useState(0);
   const [supportingOffset, setSupportingOffset] = useState(0);
+  const featuredIndex = active % Math.max(featuredTestimonials.length, 1);
+  const supportingIndex = supportingOffset % Math.max(supportingTestimonials.length, 1);
 
   const previous = () => {
     setActive(
@@ -43,10 +45,8 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
         (index - 1 + featuredTestimonials.length) %
         featuredTestimonials.length
     );
-    setSupportingOffset(
-      (index) =>
-        (index - 1 + supportingTestimonials.length) %
-        supportingTestimonials.length
+    if (supportingTestimonials.length) setSupportingOffset(
+      (index) => (index - 1 + supportingTestimonials.length) % supportingTestimonials.length
     );
   };
 
@@ -54,7 +54,7 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
     setActive(
       (index) => (index + 1) % featuredTestimonials.length
     );
-    setSupportingOffset(
+    if (supportingTestimonials.length) setSupportingOffset(
       (index) => (index + 1) % supportingTestimonials.length
     );
   };
@@ -91,7 +91,7 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
         </div>
 
         {/* FEATURED TESTIMONIAL */}
-        <div data-motion="card" data-motion-delay="140" className="relative mx-auto max-w-[1050px] overflow-hidden rounded-[18px] px-6 py-7 text-center text-[#FFFCF3] shadow-[0_12px_28px_rgba(52,65,44,0.12)] md:px-12 md:py-9" style={{ backgroundImage: "linear-gradient(135deg, #B5AD80 0%, #89956C 25%, #4F6442 55%, #34412C 100%)" }}>
+        {featuredTestimonials.length > 0 && <div data-motion="card" data-motion-delay="140" className="relative mx-auto max-w-[1050px] overflow-hidden rounded-[18px] px-6 py-7 text-center text-[#FFFCF3] shadow-[0_12px_28px_rgba(52,65,44,0.12)] md:px-12 md:py-9" style={{ backgroundImage: "linear-gradient(135deg, #B5AD80 0%, #89956C 25%, #4F6442 55%, #34412C 100%)" }}>
 
           {/* Decorative quotation mark */}
           <span
@@ -108,9 +108,9 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
             {featuredTestimonials.map((testimonial, index) => (
               <div
                 key={testimonial.id}
-                aria-hidden={index !== active}
+                aria-hidden={index !== featuredIndex}
                 className="col-start-1 row-start-1 flex flex-col items-center motion-reduce:!transition-none"
-                style={reviewMotionStyle(index, active, featuredTestimonials.length, "x", 0)}
+                style={reviewMotionStyle(index, featuredIndex, featuredTestimonials.length, "x", 0)}
               >
                 <span className="mb-4 h-px w-10 bg-[#FFFCF3]/60" />
 
@@ -148,7 +148,7 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
               </button>
 
               <span className="font-montserrat text-[10px] tracking-[0.12em] text-[#FFFCF3]/80">
-                {String(active + 1).padStart(2, "0")} /{" "}
+                {String(featuredIndex + 1).padStart(2, "0")} /{" "}
                 {String(featuredTestimonials.length).padStart(2, "0")}
               </span>
 
@@ -162,16 +162,16 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
               </button>
             </div>
           )}
-        </div>
+        </div>}
 
         {/* SUPPORTING TESTIMONIALS */}
-        <div className="mx-auto mt-7 max-w-[1050px]">
+        {supportingTestimonials.length > 0 && <div className="mx-auto mt-7 max-w-[1050px]">
           <h3 className="mb-3 text-center font-montserrat text-[10px] font-medium uppercase tracking-[0.2em] text-[#80755F]">
             More Client Reviews
           </h3>
 
           <div className="grid gap-4 md:grid-cols-2">
-            {Array.from({ length: Math.min(2, supportingTestimonials.length) }, (_, cardIndex) => (
+            {Array.from({ length: featuredTestimonials.length > 1 ? Math.min(2, supportingTestimonials.length) : supportingTestimonials.length }, (_, cardIndex) => (
               <article
                 key={cardIndex}
                 data-motion="card"
@@ -185,9 +185,9 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
                   return (
                     <div
                       key={offset}
-                      aria-hidden={offset !== supportingOffset}
+                      aria-hidden={offset !== supportingIndex}
                       className="col-start-1 row-start-1 flex flex-col justify-between motion-reduce:!transition-none"
-                      style={reviewMotionStyle(offset, supportingOffset, supportingTestimonials.length, "y", cardIndex + 1)}
+                      style={reviewMotionStyle(offset, supportingIndex, supportingTestimonials.length, "y", cardIndex + 1)}
                     >
                       <p className="font-montserrat text-[12px] leading-[1.75] text-[#4C5534]">“{testimonial.quote}”</p>
 
@@ -201,7 +201,7 @@ export default function Testimonials({ featuredTestimonials, supportingTestimoni
               </article>
             ))}
           </div>
-        </div>
+        </div>}
 
         {/* EXTERNAL REVIEWS */}
         <div className="mt-7 flex flex-col items-center gap-3 text-center">

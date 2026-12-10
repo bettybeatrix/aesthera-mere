@@ -4,8 +4,6 @@ import type { DoctorPageProfile } from "@/data/doctor-page";
 
 import { useLayoutEffect } from "react";
 import Image from "next/image";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
 import BookingTrigger from "@/components/BookingTrigger";
 
 // ======================================
@@ -47,30 +45,7 @@ export default function DoctorsContent({ doctors }: { doctors: DoctorPageProfile
   }, []);
 
   return (
-    <>
-      <Navbar />
-
-      <main className="min-h-screen bg-[#FFFCF3]">
-
-
-{/* PAGE INTRODUCTION */}
-<section className="mx-auto max-w-[1200px] px-6 pb-5 pt-14 text-center md:px-10 md:pb-8 md:pt-16">
-
-  <h1 className="font-seasons text-[44px] leading-[1.1] text-[#4C5534] sm:text-[50px] md:text-[56px]">
-    Meet Our Experts
-  </h1>
-
-  <div data-motion="rule" className="mx-auto my-5 h-px w-14 bg-[#B59A67]" />
-
-  <p data-motion="text" data-motion-delay="100" className="mx-auto max-w-[650px] font-montserrat text-[13px] leading-7 text-[#666759] md:text-[14px]">
-    Get to know the medical professionals dedicated to personalized aesthetic care.
-  </p>
-
-</section>
-
-
-        {/* DOCTOR PROFILES */}
-        <div>
+    <div>
           {doctors.map((doctor, index) => (
             <section
               key={doctor.id}
@@ -247,10 +222,6 @@ export default function DoctorsContent({ doctors }: { doctors: DoctorPageProfile
               </div>
             </section>
           ))}
-        </div>
-      </main>
-
-      <Footer />
-    </>
+    </div>
   );
 }
