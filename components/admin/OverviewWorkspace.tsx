@@ -52,21 +52,6 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    queueMicrotask(() => { void (async () => {
-      try {
-        const saved = await listAppointmentRecords();
-        if (saved) setAppointments(linkPatientBookings(saved as Appointment[]));
-      } catch { /* Keep the sample schedule when browser storage is unavailable. */ }
-      setHydrated(true);
-    })(); });
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    void saveAppointmentRecords(appointments).catch(() => { /* The overview still works for the current session without storage. */ });
-  }, [appointments, hydrated]);
-
-  useEffect(() => {
     if (!formOpen && !selectedId) return;
     const close = (event: KeyboardEvent) => { if (event.key === "Escape") { setFormOpen(false); setSelectedId(null); } };
     window.addEventListener("keydown", close);
@@ -113,7 +98,7 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
       recordId: next.id,
       summary: `Created a booking for ${client}.`,
     }]);
-    setAppointments((current) => linkPatientBookings([...current, next]));
+    setAppointments((current) => [...current, next]);
     setFormOpen(false);
     setSelectedId(next.id);
     setNotice(`${client} was added to the schedule.${auditWarning}`);
