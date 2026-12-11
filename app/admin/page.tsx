@@ -1,8 +1,6 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import OverviewWorkspace from "@/components/admin/OverviewWorkspace";
-import { getPublicTreatmentCategories } from "@/lib/public-content";
-import { getPublicResults } from "@/lib/public-content";
 import { getPromos } from "@/lib/promos";
 import { getOverviewDatabaseData } from "@/lib/admin-overview-data";
 
@@ -17,18 +15,16 @@ export default function AdminPage() {
 async function AdminDashboardContent() {
   await connection();
   const promos = await getPromos();
-  const results = await getPublicResults();
-  const treatmentCategories = await getPublicTreatmentCategories();
   const databaseData = await getOverviewDatabaseData();
   const treatmentCount = databaseData.treatments.total;
 
   return (
     <OverviewWorkspace
       treatmentCount={treatmentCount}
-      categoryCount={treatmentCategories.length}
-      resultCount={results.length}
+      categoryCount={databaseData.treatments.categories}
+      resultCount={databaseData.results.published}
       promos={promos.slice(0, 2).map(({ id, title, badge }) => ({ id, title, badge }))}
-      promoCount={promos.length}
+      promoCount={databaseData.promotions.active}
       databaseData={databaseData}
     />
   );
