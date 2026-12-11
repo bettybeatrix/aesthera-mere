@@ -19,7 +19,7 @@ export type OverviewReportData = {
   todayAppointments: Array<ReportBooking & { client: string }>;
   bookingRequests: {
     total: number; pending: number; confirmed: number; completed: number; cancelled: number; today: number;
-    weekly: ReportBreakdownItem[]; byTreatment: ReportBreakdownItem[]; byDoctor: ReportBreakdownItem[]; byType: ReportBreakdownItem[];
+    weekly: ReportBreakdownItem[]; weeklyAppointments: ReportBreakdownItem[]; byTreatment: ReportBreakdownItem[]; byDoctor: ReportBreakdownItem[]; byType: ReportBreakdownItem[];
   };
   treatments: { total: number; available: number; unavailable: number };
   doctors: { total: number; published: number };
@@ -71,7 +71,7 @@ export function emptyOverviewReportData(): OverviewReportData {
     sourceAvailable: false,
     todayRequests: [],
     todayAppointments: [],
-    bookingRequests: { total: 0, pending: 0, confirmed: 0, completed: 0, cancelled: 0, today: 0, weekly: [], byTreatment: [], byDoctor: [], byType: [] },
+    bookingRequests: { total: 0, pending: 0, confirmed: 0, completed: 0, cancelled: 0, today: 0, weekly: [], weeklyAppointments: [], byTreatment: [], byDoctor: [], byType: [] },
     treatments: { total: 0, available: 0, unavailable: 0 },
     doctors: { total: 0, published: 0 },
     treatmentResults: { total: 0, published: 0 },
@@ -108,7 +108,7 @@ export async function getOverviewReportData(): Promise<OverviewReportData> {
   const [
     bookingTotal, pending, confirmedRequests, completedRequests, cancelledRequests, todayRequestCount, todayRows, weekResult,
     treatmentTotal, availableTreatments, unavailableTreatments, doctorTotal, publishedDoctors,
-    patientTotal, appointmentTotal, todayAppointmentRows, confirmedAppointments, completedAppointments, cancelledAppointments, resultTotal, publishedResults,
+    patientTotal, appointmentTotal, todayAppointmentRows, confirmedAppointments, completedAppointments, cancelledAppointments, appointmentWeekRows, resultTotal, publishedResults,
   ] = await Promise.all([
     db.from("booking_requests").select("id", { count: "exact", head: true }),
     db.from("booking_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
@@ -132,19 +132,28 @@ export async function getOverviewReportData(): Promise<OverviewReportData> {
     db.from("appointments").select("id", { count: "exact", head: true }).eq("status", "confirmed"),
     db.from("appointments").select("id", { count: "exact", head: true }).eq("status", "completed"),
     db.from("appointments").select("id", { count: "exact", head: true }).eq("status", "cancelled"),
+    db.from("appointments").select("starts_at,booking_requests!appointments_booking_request_id_fkey(appointment_type,treatment),doctor_profiles!appointments_doctor_id_fkey(name)")
+      .gte("starts_at", new Date(`${weekStart}T00:00:00+08:00`).toISOString())
+      .lt("starts_at", tomorrowStart).eq("status", "confirmed").limit(5000),
     db.from("treatment_results").select("id", { count: "exact", head: true }),
     db.from("treatment_results").select("id", { count: "exact", head: true }).eq("is_published", true),
   ]);
 
   const failed = [bookingTotal, pending, confirmedRequests, completedRequests, cancelledRequests, todayRequestCount, todayRows, weekResult,
     treatmentTotal, availableTreatments, unavailableTreatments, doctorTotal, publishedDoctors, patientTotal, appointmentTotal,
-    todayAppointmentRows, confirmedAppointments, completedAppointments, cancelledAppointments, resultTotal, publishedResults].find((result) => result.error);
+    todayAppointmentRows, confirmedAppointments, completedAppointments, cancelledAppointments, appointmentWeekRows, resultTotal, publishedResults].find((result) => result.error);
   if (failed?.error) throw new Error("Unable to load Overview reporting data.");
 
   const requestRows = weekResult.data ?? [];
   const weekly = new Map<string, number>();
   for (let offset = 6; offset >= 0; offset -= 1) weekly.set(daysAgo(offset, today), 0);
   for (const row of requestRows) weekly.set(row.preferred_date, (weekly.get(row.preferred_date) ?? 0) + 1);
+  const appointmentWeekly = new Map<string, number>();
+  for (let offset = 6; offset >= 0; offset -= 1) appointmentWeekly.set(daysAgo(offset, today), 0);
+  for (const row of appointmentWeekRows.data ?? []) {
+    const day = dateKey(new Date(row.starts_at));
+    appointmentWeekly.set(day, (appointmentWeekly.get(day) ?? 0) + 1);
+  }
 
   return {
     sourceAvailable: true,
@@ -158,6 +167,7 @@ export async function getOverviewReportData(): Promise<OverviewReportData> {
       total: bookingTotal.count ?? 0, pending: pending.count ?? 0, confirmed: confirmedRequests.count ?? 0,
       completed: completedRequests.count ?? 0, cancelled: cancelledRequests.count ?? 0, today: todayRequestCount.count ?? 0,
       weekly: [...weekly.entries()].map(([label, count]) => ({ label, count })),
+      weeklyAppointments: [...appointmentWeekly.entries()].map(([label, count]) => ({ label, count })),
       byTreatment: breakdown(requestRows.map((row) => row.treatment ?? "")),
       byDoctor: breakdown(requestRows.map((row) => row.preferred_doctor ?? "")),
       byType: breakdown(requestRows.map((row) => row.appointment_type ?? "")),
