@@ -6,11 +6,12 @@ import { ChevronRightIcon } from "@/components/Icons";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode, type SVGProps } from "react";
 import AppointmentEditor from "@/components/admin/AppointmentEditor";
 import { clinicWorkspaceHref } from "@/lib/admin-role-access";
+import { adminRequestHeaders } from "@/lib/admin-client-access";
 import { recordAdminAuditEntries, type NewAdminAuditEntry } from "@/lib/admin-audit";
 import type { AppointmentCore } from "@/types/clinic";
 
 type Status = "Pending" | "Confirmed" | "Completed";
-type Appointment = Omit<AppointmentCore, "status"> & { status: Status; [key: string]: unknown };
+type Appointment = Omit<AppointmentCore, "status"> & { status: Status; updatedAt?: string; [key: string]: unknown };
 type PromoSummary = { id: string; title: string; badge: string };
 type Props = { treatmentCount: number; categoryCount: number; resultCount: number; promos: PromoSummary[]; promoCount: number; databaseData: import("@/lib/admin-overview-data").OverviewDatabaseData };
 type IconProps = SVGProps<SVGSVGElement>;
@@ -42,7 +43,7 @@ function auditFailure(events: NewAdminAuditEntry[]) {
 export default function OverviewWorkspace({ treatmentCount, categoryCount, resultCount, promos, promoCount, databaseData }: Props) {
   const pathname = usePathname();
   const workspaceHref = (href: string) => clinicWorkspaceHref(href, pathname);
-  const [appointments, setAppointments] = useState<Appointment[]>(databaseData.appointments.map((item) => ({ id: item.id, date: item.date, time: item.time, client: item.client, treatment: item.treatment, doctor: item.doctor, status: item.status, patientId: item.patientId })));
+  const [appointments, setAppointments] = useState<Appointment[]>(databaseData.appointments.map((item) => ({ id: item.id, date: item.date, time: item.time, client: item.client, treatment: item.treatment, doctor: item.doctor, status: item.status, patientId: item.patientId, updatedAt: item.updatedAt })));
   const [formOpen, setFormOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -76,54 +77,105 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
   const chartValues = weeklyCounts.map((count) => count ? Math.max(12, count / Math.max(...weeklyCounts, 1) * 100) : 2);
   const today = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", weekday: "long", month: "long", day: "numeric" }).format(new Date());
 
-  function saveAppointment(event: FormEvent<HTMLFormElement>) {
+  async function saveAppointment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const client = String(data.get("client") ?? "").trim();
-    const next: Appointment = {
-      id: `APT-${Date.now().toString().slice(-6)}`,
-      date: String(data.get("date") ?? manilaDateKey()), time: String(data.get("time") ?? "09:00"), client,
-      treatment: String(data.get("treatment") ?? "Consultation"),
-      doctor: String(data.get("doctor") ?? "Dr. Raine"), type: String(data.get("type") ?? "Treatment"), consultationType: String(data.get("type")) === "Consultation" ? String(data.get("consultationType")) : undefined,
-      source: String(data.get("source") ?? "Walk-in"), phone: String(data.get("phone") ?? "").trim(),
-      email: String(data.get("email") ?? "").trim(), note: String(data.get("note") ?? "").trim(), status: "Pending",
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const payload = {
+      client: String(data.get("client") ?? "").trim(),
+      treatment: String(data.get("treatment") ?? "").trim(),
+      date: String(data.get("date") ?? manilaDateKey()),
+      time: String(data.get("time") ?? "09:00"),
+      doctor: String(data.get("doctor") ?? "Dr. Raine"),
+      type: String(data.get("type") ?? "Treatment"),
+      consultationType: String(data.get("consultationType") ?? ""),
+      source: String(data.get("source") ?? "Walk-in"),
+      phone: String(data.get("phone") ?? "").trim(),
+      email: String(data.get("email") ?? "").trim(),
+      note: String(data.get("note") ?? "").trim(),
     };
-    const auditWarning = auditFailure([{
-      action: "Created booking",
-      category: "Appointments",
-      recordId: next.id,
-      summary: `Created a booking for ${client}.`,
-    }]);
-    setAppointments((current) => [...current, next]);
-    setFormOpen(false);
-    setSelectedId(next.id);
-    setNotice(`${client} was added to the schedule.${auditWarning}`);
+    try {
+      const authHeaders = await adminRequestHeaders();
+      if (!authHeaders) { setNotice("Sign in with an authorized admin account to save appointments."); return; }
+      const response = await fetch("/api/admin/overview-appointments", {
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json().catch(() => null) as { appointment?: any; error?: string } | null;
+      if (!response.ok || !result?.appointment) throw new Error(result?.error || "Unable to save appointment.");
+      const row = result.appointment;
+      const booking = row.booking_requests;
+      const next: Appointment = {
+        id: row.id,
+        date: manilaDateKey(new Date(row.starts_at)),
+        time: new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(row.starts_at)),
+        client: [booking?.first_name, booking?.last_name].filter(Boolean).join(" ") || payload.client,
+        treatment: booking?.treatment || payload.treatment,
+        doctor: row.doctor_profiles?.name || payload.doctor,
+        type: payload.type,
+        source: payload.source,
+        phone: payload.phone,
+        email: payload.email,
+        note: payload.note,
+        status: "Confirmed",
+        patientId: row.booking_request_id,
+        updatedAt: row.updated_at,
+      };
+      auditFailure([{ action: "Created booking", category: "Appointments", recordId: row.id, summary: `Created a scheduled appointment for ${next.client}.` }]);
+      setAppointments((current) => [...current, next]);
+      setFormOpen(false);
+      setSelectedId(next.id);
+      setNotice(`${next.client} was saved to the database and scheduled.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to save appointment.");
+    }
   }
 
-  function updateStatus(status: Status) {
-    if (!selected) return;
-    if (selected.status === status) return;
-    const auditWarning = auditFailure([{
-      action: "Changed booking status",
-      category: "Appointments",
-      recordId: selected.id,
-      summary: `Changed status from ${selected.status} to ${status}.`,
-    }]);
-    setAppointments((current) => current.map((item) => item.id === selected.id ? { ...item, status } : item));
-    setNotice(`${selected.client} is now ${status.toLowerCase()}.${auditWarning}`);
+  async function updateStatus(status: Status) {
+    if (!selected || selected.status === status) return;
+    if (status === "Pending") { setNotice("Scheduled appointments cannot be moved back to pending here."); return; }
+    if (!selected.updatedAt) { setNotice("Appointment version is missing. Refresh the dashboard and try again."); return; }
+    try {
+      const authHeaders = await adminRequestHeaders();
+      if (!authHeaders) { setNotice("Sign in with an authorized admin account to update appointments."); return; }
+      const response = await fetch("/api/admin/appointments", {
+        method: "PATCH",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ id: selected.id, expectedStatus: "confirmed", expectedUpdatedAt: selected.updatedAt, status: status.toLowerCase() }),
+      });
+      const result = await response.json().catch(() => null) as { appointment?: any; error?: string } | null;
+      if (!response.ok || !result?.appointment) throw new Error(result?.error || "Unable to update appointment.");
+      const saved = result.appointment;
+      setAppointments((current) => current.map((item) => item.id === selected.id ? { ...item, status: status === "Completed" ? "Completed" : "Confirmed", updatedAt: saved.updated_at } : item));
+      auditFailure([{ action: "Changed appointment status", category: "Appointments", recordId: selected.id, summary: `Changed appointment status to ${status.toLowerCase()}.` }]);
+      setNotice(`${selected.client} is now ${status.toLowerCase()}.`);
+      setSelectedId(null);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to update appointment.");
+    }
   }
 
-  function removeSelected() {
+  async function removeSelected() {
     if (!selected) return;
-    const auditWarning = auditFailure([{
-      action: "Deleted booking",
-      category: "Appointments",
-      recordId: selected.id,
-      summary: `Removed the booking for ${selected.client}.`,
-    }]);
-    setAppointments((current) => current.filter((item) => item.id !== selected.id));
-    setSelectedId(null);
-    setNotice(`${selected.client} was removed from the schedule.${auditWarning}`);
+    if (!selected.updatedAt) { setNotice("Appointment version is missing. Refresh the dashboard and try again."); return; }
+    try {
+      const authHeaders = await adminRequestHeaders();
+      if (!authHeaders) { setNotice("Sign in with an authorized admin account to cancel appointments."); return; }
+      const response = await fetch("/api/admin/appointments", {
+        method: "PATCH",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: JSON.stringify({ id: selected.id, expectedStatus: "confirmed", expectedUpdatedAt: selected.updatedAt, status: "cancelled" }),
+      });
+      const result = await response.json().catch(() => null) as { appointment?: any; error?: string } | null;
+      if (!response.ok || !result?.appointment) throw new Error(result?.error || "Unable to cancel appointment.");
+      setAppointments((current) => current.filter((item) => item.id !== selected.id));
+      auditFailure([{ action: "Cancelled appointment", category: "Appointments", recordId: selected.id, summary: `Cancelled the appointment for ${selected.client}.` }]);
+      setSelectedId(null);
+      setNotice(`${selected.client}'s appointment was cancelled.`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Unable to cancel appointment.");
+    }
   }
 
   function viewAppointment(id: string) {
