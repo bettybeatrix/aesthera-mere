@@ -2,14 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-function supabaseBrowserClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) throw new Error("Admin sign-in is not configured for this Preview environment.");
-  return createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
-}
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -24,15 +18,10 @@ export default function AdminLoginPage() {
     setSubmitting(true);
     setError("");
     try {
-      const supabase = supabaseBrowserClient();
+      const supabase = createSupabaseBrowserClient();
       const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (authError || !data.user || !data.session) {
         throw new Error(authError?.message || "Unable to sign in. Check your email and password.");
-      }
-      const allowedEmails = new Set((process.env.NEXT_PUBLIC_ADMIN_EMAILS ?? "").split(",").map((value) => value.trim().toLowerCase()).filter(Boolean));
-      if (!data.user.email || !allowedEmails.has(data.user.email.toLowerCase())) {
-        await supabase.auth.signOut();
-        throw new Error("This account is not authorized for the clinic admin workspace.");
       }
       const next = search.get("next");
       const destination = next && /^\/admin(?:\/|$)/.test(next) && !next.startsWith("//") ? next : "/admin";
