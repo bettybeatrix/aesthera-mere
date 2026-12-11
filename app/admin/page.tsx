@@ -4,6 +4,7 @@ import OverviewWorkspace from "@/components/admin/OverviewWorkspace";
 import { getPublicTreatmentCategories } from "@/lib/public-content";
 import { getPublicResults } from "@/lib/public-content";
 import { getPromos } from "@/lib/promos";
+import { getOverviewDatabaseData } from "@/lib/admin-overview-data";
 
 export default function AdminPage() {
   return (
@@ -18,6 +19,7 @@ async function AdminDashboardContent() {
   const promos = await getPromos();
   const results = await getPublicResults();
   const treatmentCategories = await getPublicTreatmentCategories();
+  const databaseData = await getOverviewDatabaseData();
   const treatmentCount = treatmentCategories.reduce(
     (total, category) => total + category.groups.reduce((groupTotal, group) => groupTotal + group.treatments.length, 0),
     0,
@@ -30,6 +32,7 @@ async function AdminDashboardContent() {
       resultCount={results.length}
       promos={promos.slice(0, 2).map(({ id, title, badge }) => ({ id, title, badge }))}
       promoCount={promos.length}
+      databaseData={databaseData}
     />
   );
 }
