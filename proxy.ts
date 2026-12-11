@@ -38,7 +38,9 @@ export async function proxy(request: NextRequest) {
       const destination = request.nextUrl.clone();
       destination.pathname = "/admin";
       destination.search = "";
-      return NextResponse.redirect(destination, { headers: response.headers });
+      const redirect = NextResponse.redirect(destination);
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
     }
     return response;
   }
