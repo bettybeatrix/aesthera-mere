@@ -31,8 +31,8 @@ function displayTime(value: string) {
   return { time: `${hours % 12 || 12}:${String(minutes).padStart(2, "0")}`, period: hours >= 12 ? "PM" : "AM" };
 }
 
-function manilaDateKey() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+function manilaDateKey(date: Date = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(date);
 }
 
 function auditFailure(events: NewAdminAuditEntry[]) {
