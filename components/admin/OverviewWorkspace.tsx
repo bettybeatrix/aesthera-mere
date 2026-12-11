@@ -38,15 +38,7 @@ function auditFailure(events: NewAdminAuditEntry[]) {
 }
 
 export default function OverviewWorkspace({ treatmentCount, categoryCount, resultCount, promos, promoCount, reportData }: Props) {
-  const [appointments, setAppointments] = useState<Appointment[]>(() => reportData.todayAppointments.map((item) => ({
-    id: item.id,
-    date: item.date,
-    time: item.time,
-    client: item.client,
-    treatment: item.treatment,
-    doctor: item.doctor,
-    status: "Confirmed",
-  })));
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [formOpen, setFormOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
