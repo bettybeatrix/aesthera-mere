@@ -25,7 +25,7 @@ export async function getOverviewDatabaseData(): Promise<OverviewDatabaseData> {
   const [todayResult, pendingResult, monthResult, weekResult, treatmentTotal, availableTreatments] = await Promise.all([
     db.from("appointments").select("id,booking_request_id,starts_at,status,booking_requests(first_name,last_name,treatment),doctor_profiles(name)").gte("starts_at", todayStart).lt("starts_at", tomorrowStart).in("status", ["confirmed", "completed"]).order("starts_at", { ascending: true }).limit(1000),
     db.from("booking_requests").select("id", { count: "exact", head: true }).eq("preferred_date", today).eq("status", "pending"),
-    db.from("appointments").select("booking_request_id").gte("starts_at", monthStart).lt("starts_at", tomorrowStart).in("status", ["confirmed", "completed"]).limit(10000),
+    db.from("appointments").select("id", { count: "exact", head: true }).gte("starts_at", monthStart).lt("starts_at", tomorrowStart).in("status", ["confirmed", "completed"]),
     db.from("appointments").select("starts_at").gte("starts_at", weekStart).lt("starts_at", tomorrowStart).in("status", ["confirmed", "completed"]).limit(10000),
     db.from("treatments").select("id", { count: "exact", head: true }).eq("is_deleted", false),
     db.from("treatments").select("id", { count: "exact", head: true }).eq("is_deleted", false).eq("is_available", true),
@@ -38,6 +38,6 @@ export async function getOverviewDatabaseData(): Promise<OverviewDatabaseData> {
   }));
   const weekly = new Map(weekDates.map((date) => [date, 0]));
   if (!weekResult.error) for (const row of weekResult.data ?? []) { const date = manilaDateKey(new Date(row.starts_at)); weekly.set(date, (weekly.get(date) ?? 0) + 1); }
-  const bookedPatientsThisMonth = monthResult.error ? 0 : new Set((monthResult.data ?? []).map((row) => row.booking_request_id)).size;
+  const bookedPatientsThisMonth = monthResult.error ? 0 : monthResult.count ?? 0;
   return { appointments, pendingToday: pendingResult.error ? 0 : pendingResult.count ?? 0, bookedPatientsThisMonth, weeklyCounts: weekDates.map((date) => ({ date, count: weekly.get(date) ?? 0 })), treatments: { total: treatmentTotal.error ? 0 : treatmentTotal.count ?? 0, available: availableTreatments.error ? 0 : availableTreatments.count ?? 0 } };
 }
