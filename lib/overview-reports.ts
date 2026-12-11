@@ -23,6 +23,7 @@ export type OverviewReportData = {
   };
   treatments: { total: number; available: number; unavailable: number };
   doctors: { total: number; published: number };
+  treatmentResults: { total: number; published: number };
   patients: { total: number; source: "patients" };
   appointments: { total: number; today: number; confirmed: number; completed: number; cancelled: number; source: "appointments" };
 };
@@ -73,6 +74,7 @@ function emptyOverviewReportData(): OverviewReportData {
     bookingRequests: { total: 0, pending: 0, confirmed: 0, completed: 0, cancelled: 0, today: 0, weekly: [], byTreatment: [], byDoctor: [], byType: [] },
     treatments: { total: 0, available: 0, unavailable: 0 },
     doctors: { total: 0, published: 0 },
+    treatmentResults: { total: 0, published: 0 },
     patients: { total: 0, source: "patients" },
     appointments: { total: 0, today: 0, confirmed: 0, completed: 0, cancelled: 0, source: "appointments" },
   };
@@ -106,7 +108,7 @@ export async function getOverviewReportData(): Promise<OverviewReportData> {
   const [
     bookingTotal, pending, confirmedRequests, completedRequests, cancelledRequests, todayRequestCount, todayRows, weekResult,
     treatmentTotal, availableTreatments, unavailableTreatments, doctorTotal, publishedDoctors,
-    patientTotal, appointmentTotal, todayAppointmentRows, confirmedAppointments, completedAppointments, cancelledAppointments,
+    patientTotal, appointmentTotal, todayAppointmentRows, confirmedAppointments, completedAppointments, cancelledAppointments, resultTotal, publishedResults,
   ] = await Promise.all([
     db.from("booking_requests").select("id", { count: "exact", head: true }),
     db.from("booking_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
@@ -130,11 +132,13 @@ export async function getOverviewReportData(): Promise<OverviewReportData> {
     db.from("appointments").select("id", { count: "exact", head: true }).eq("status", "confirmed"),
     db.from("appointments").select("id", { count: "exact", head: true }).eq("status", "completed"),
     db.from("appointments").select("id", { count: "exact", head: true }).eq("status", "cancelled"),
+    db.from("treatment_results").select("id", { count: "exact", head: true }),
+    db.from("treatment_results").select("id", { count: "exact", head: true }).eq("is_published", true),
   ]);
 
   const failed = [bookingTotal, pending, confirmedRequests, completedRequests, cancelledRequests, todayRequestCount, todayRows, weekResult,
     treatmentTotal, availableTreatments, unavailableTreatments, doctorTotal, publishedDoctors, patientTotal, appointmentTotal,
-    todayAppointmentRows, confirmedAppointments, completedAppointments, cancelledAppointments].find((result) => result.error);
+    todayAppointmentRows, confirmedAppointments, completedAppointments, cancelledAppointments, resultTotal, publishedResults].find((result) => result.error);
   if (failed?.error) throw new Error("Unable to load Overview reporting data.");
 
   const requestRows = weekResult.data ?? [];
@@ -160,6 +164,7 @@ export async function getOverviewReportData(): Promise<OverviewReportData> {
     },
     treatments: { total: treatmentTotal.count ?? 0, available: availableTreatments.count ?? 0, unavailable: unavailableTreatments.count ?? 0 },
     doctors: { total: doctorTotal.count ?? 0, published: publishedDoctors.count ?? 0 },
+    treatmentResults: { total: resultTotal.count ?? 0, published: publishedResults.count ?? 0 },
     patients: { total: patientTotal.count ?? 0, source: "patients" },
     appointments: {
       total: appointmentTotal.count ?? 0,
