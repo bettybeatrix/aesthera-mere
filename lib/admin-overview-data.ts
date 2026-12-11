@@ -22,10 +22,11 @@ export async function getOverviewDatabaseData(): Promise<OverviewDatabaseData> {
   const monday = new Date(noon.getTime() - mondayOffset * 86400000);
   const weekDates = Array.from({ length: 7 }, (_, index) => manilaDateKey(new Date(monday.getTime() + index * 86400000)));
   const weekStart = manilaBounds(weekDates[0]).start;
-  const [todayResult, pendingResult, monthResult, weekResult, treatmentTotal, availableTreatments, treatmentRows, patientTotal, promotionTotal, resultTotal] = await Promise.all([
+  const [todayResult, pendingResult, monthResult, monthLinksResult, weekResult, treatmentTotal, availableTreatments, treatmentRows, patientTotal, promotionTotal, resultTotal] = await Promise.all([
     db.from("appointments").select("id,booking_request_id,starts_at,status,booking_requests(first_name,last_name,treatment),doctor_profiles(name)").gte("starts_at", todayStart).lt("starts_at", tomorrowStart).in("status", ["confirmed", "completed"]).order("starts_at", { ascending: true }).limit(1000),
     db.from("booking_requests").select("id", { count: "exact", head: true }).eq("preferred_date", today).eq("status", "pending"),
-    db.from("appointments").select("id", { count: "exact", head: true }).gte("starts_at", monthStart).lt("starts_at", tomorrowStart).in("status", ["confirmed", "completed"]),
+    db.from("appointments").select("id").gte("starts_at", monthStart).lt("starts_at", tomorrowStart).in("status", ["confirmed", "completed"]).limit(10000),
+    db.from("patient_appointment_links").select("appointment_id,patient_id").limit(10000),
     db.from("appointments").select("starts_at").gte("starts_at", weekStart).lt("starts_at", tomorrowStart).in("status", ["confirmed", "completed"]).limit(10000),
     db.from("treatments").select("id", { count: "exact", head: true }).eq("is_deleted", false),
     db.from("treatments").select("id", { count: "exact", head: true }).eq("is_deleted", false).eq("is_available", true),
@@ -34,7 +35,7 @@ export async function getOverviewDatabaseData(): Promise<OverviewDatabaseData> {
     db.from("promotions").select("id", { count: "exact", head: true }).eq("is_published", true),
     db.from("treatment_results").select("id", { count: "exact", head: true }).eq("is_published", true),
   ]);
-  const queryResults = [todayResult, pendingResult, monthResult, weekResult, treatmentTotal, availableTreatments, treatmentRows, patientTotal, promotionTotal, resultTotal];
+  const queryResults = [todayResult, pendingResult, monthResult, monthLinksResult, weekResult, treatmentTotal, availableTreatments, treatmentRows, patientTotal, promotionTotal, resultTotal];
   const failedQuery = queryResults.find((result) => result.error);
   if (failedQuery?.error) throw new Error(`Overview database query failed: ${failedQuery.error.code || "unknown database error"}`);
   const appointments = (todayResult.data ?? []).map((row: any) => ({
@@ -45,11 +46,15 @@ export async function getOverviewDatabaseData(): Promise<OverviewDatabaseData> {
   }));
   const weekly = new Map(weekDates.map((date) => [date, 0]));
   for (const row of weekResult.data ?? []) { const date = manilaDateKey(new Date(row.starts_at)); weekly.set(date, (weekly.get(date) ?? 0) + 1); }
+  const monthAppointmentIds = new Set((monthResult.data ?? []).map((row) => row.id));
+  const bookedPatientIds = new Set((monthLinksResult.data ?? [])
+    .filter((link) => monthAppointmentIds.has(link.appointment_id))
+    .map((link) => link.patient_id));
   const categories = new Set((treatmentRows.data ?? []).map((row: any) => row.content?.categorySlug).filter((value: unknown): value is string => typeof value === "string" && value.length > 0));
   return {
     appointments,
     pendingToday: pendingResult.count ?? 0,
-    bookedPatientsThisMonth: monthResult.count ?? 0,
+    bookedPatientsThisMonth: bookedPatientIds.size,
     weeklyCounts: weekDates.map((date) => ({ date, count: weekly.get(date) ?? 0 })),
     treatments: { total: treatmentTotal.count ?? 0, available: availableTreatments.count ?? 0, categories: categories.size },
     patients: { registered: patientTotal.count ?? 0 },
