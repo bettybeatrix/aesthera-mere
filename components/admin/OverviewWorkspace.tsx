@@ -38,7 +38,15 @@ function auditFailure(events: NewAdminAuditEntry[]) {
 }
 
 export default function OverviewWorkspace({ treatmentCount, categoryCount, resultCount, promos, promoCount, reportData }: Props) {
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>(() => reportData.todayAppointments.map((item) => ({
+    id: item.id,
+    date: item.date,
+    time: item.time,
+    client: item.client,
+    treatment: item.treatment,
+    doctor: item.doctor,
+    status: item.status === "Other" ? "Pending" : item.status,
+  })));
   const [formOpen, setFormOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -59,7 +67,7 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
   const selected = appointments.find((item) => item.id === selectedId) ?? null;
   const currentAppointments = useMemo(() => appointments.filter((item) => !item.date || item.date === manilaDateKey()), [appointments]);
   const pendingCount = reportData.bookingRequests.pending;
-  const confirmedCount = reportData.bookingRequests.confirmed;
+  const confirmedCount = reportData.appointments.confirmed;
   const sortedAppointments = useMemo(() => [...currentAppointments].sort((a, b) => a.time.localeCompare(b.time)), [currentAppointments]);
   const manilaToday = new Date(`${manilaDateKey()}T12:00:00+08:00`);
   const weekday = (manilaToday.getUTCDay() + 6) % 7;
@@ -136,7 +144,7 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
 
   const metrics = [
     { label: "Today’s booking requests", value: reportData.sourceAvailable ? reportData.bookingRequests.today : "—", trend: "Today", href: "#appointments", icon: <Icon><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></Icon> },
-    { label: "Registered patients", value: "—", trend: "Awaiting patient module", href: "/admin/patients", icon: <Icon><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /></Icon> },
+    { label: "Registered patients", value: reportData.sourceAvailable ? reportData.patients.total : "—", trend: "Database records", href: "/admin/patients", icon: <Icon><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /></Icon> },
     { label: "Available treatments", value: reportData.sourceAvailable ? reportData.treatments.available : "—", trend: `${reportData.treatments.total} database records`, href: "#catalog", icon: <Icon><path d="M12 3v18M3 12h18" /><circle cx="12" cy="12" r="9" /></Icon> },
     { label: "Active promotions", value: promoCount, trend: "Live database records", href: "/admin/promotions", icon: <Icon><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7M2 7h20v5H2zM12 7v14" /></Icon> },
   ];
