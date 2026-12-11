@@ -16,6 +16,7 @@ export type ReportBooking = {
 export type OverviewReportData = {
   sourceAvailable: boolean;
   todayRequests: ReportBooking[];
+  todayAppointments: Array<ReportBooking & { client: string }>;
   bookingRequests: {
     total: number; pending: number; confirmed: number; completed: number; cancelled: number; today: number;
     weekly: ReportBreakdownItem[]; byTreatment: ReportBreakdownItem[]; byDoctor: ReportBreakdownItem[]; byType: ReportBreakdownItem[];
@@ -63,6 +64,7 @@ export function emptyOverviewReportData(): OverviewReportData {
   return {
     sourceAvailable: false,
     todayRequests: [],
+    todayAppointments: [],
     bookingRequests: { total: 0, pending: 0, confirmed: 0, completed: 0, cancelled: 0, today: 0, weekly: [], byTreatment: [], byDoctor: [], byType: [] },
     treatments: { total: 0, available: 0, unavailable: 0 },
     doctors: { total: 0, published: 0 },
@@ -77,7 +79,7 @@ export async function getOverviewReportData(): Promise<OverviewReportData> {
   if (!db) return emptyOverviewReportData();
   const today = dateKey(new Date());
   const weekStart = daysAgo(6, today);
-  const [bookingTotal, pending, confirmed, completed, cancelled, todayCount, todayRows, weekResult,
+  const [bookingTotal, pending, confirmed, completed, cancelled, todayCount, todayRows, todayAppointmentRows, weekResult,
     treatmentTotal, availableTreatments, unavailableTreatments, doctorTotal, publishedDoctors] = await Promise.all([
     db.from("booking_requests").select("id", { count: "exact", head: true }),
     db.from("booking_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
@@ -87,6 +89,8 @@ export async function getOverviewReportData(): Promise<OverviewReportData> {
     db.from("booking_requests").select("id", { count: "exact", head: true }).eq("preferred_date", today),
     db.from("booking_requests").select("id,preferred_date,preferred_time,appointment_type,treatment,preferred_doctor,status")
       .eq("preferred_date", today).order("preferred_time", { ascending: true }).limit(100),
+    db.from("booking_requests").select("id,first_name,last_name,preferred_date,preferred_time,appointment_type,treatment,preferred_doctor,status")
+      .eq("preferred_date", today).eq("status", "confirmed").order("preferred_time", { ascending: true }).limit(100),
     db.from("booking_requests").select("preferred_date,treatment,preferred_doctor,appointment_type")
       .gte("preferred_date", weekStart).lte("preferred_date", today).limit(5000),
     db.from("treatments").select("id", { count: "exact", head: true }).eq("is_deleted", false),
@@ -95,7 +99,7 @@ export async function getOverviewReportData(): Promise<OverviewReportData> {
     db.from("doctor_profiles").select("id", { count: "exact", head: true }),
     db.from("doctor_profiles").select("id", { count: "exact", head: true }).eq("is_published", true),
   ]);
-  const failed = [bookingTotal, pending, confirmed, completed, cancelled, todayCount, todayRows, weekResult,
+  const failed = [bookingTotal, pending, confirmed, completed, cancelled, todayCount, todayRows, todayAppointmentRows, weekResult,
     treatmentTotal, availableTreatments, unavailableTreatments, doctorTotal, publishedDoctors].find((result) => result.error);
   if (failed?.error) throw new Error("Unable to load Overview reporting data.");
 
@@ -106,6 +110,11 @@ export async function getOverviewReportData(): Promise<OverviewReportData> {
 
   return {
     sourceAvailable: true,
+    todayAppointments: (todayAppointmentRows.data ?? []).map((row) => ({
+      id: row.id, date: row.preferred_date, time: row.preferred_time, appointmentType: row.appointment_type,
+      treatment: row.treatment ?? "Not specified", doctor: row.preferred_doctor ?? "Not specified",
+      status: statusLabel(row.status), client: [row.first_name, row.last_name].filter(Boolean).join(" "),
+    })),
     todayRequests: (todayRows.data ?? []).map((row) => ({
       id: row.id, date: row.preferred_date, time: row.preferred_time, appointmentType: row.appointment_type,
       treatment: row.treatment ?? "Not specified", doctor: row.preferred_doctor ?? "Not specified",
