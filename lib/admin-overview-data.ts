@@ -1,0 +1,41 @@
+import "server-only";
+import { createClient } from "@supabase/supabase-js";
+
+export type OverviewAppointment = { id: string; date: string; time: string; client: string; treatment: string; doctor: string; status: "Confirmed" | "Completed"; patientId: string };
+export type OverviewDatabaseData = { appointments: OverviewAppointment[]; pendingToday: number; bookedPatientsThisMonth: number; weeklyCounts: Array<{ date: string; count: number }> };
+
+function emptyData(): OverviewDatabaseData { return { appointments: [], pendingToday: 0, bookedPatientsThisMonth: 0, weeklyCounts: [] }; }
+function manilaDateKey(date: Date) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(date); }
+function manilaBounds(day: string) { const start = new Date(day + "T00:00:00+08:00"); return { start: start.toISOString(), end: new Date(start.getTime() + 86400000).toISOString() }; }
+function manilaTime(value: string) { return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value)); }
+
+export async function getOverviewDatabaseData(): Promise<OverviewDatabaseData> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !secret) return emptyData();
+  const db = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+  const today = manilaDateKey(new Date());
+  const { start: todayStart, end: tomorrowStart } = manilaBounds(today);
+  const monthStart = new Date(today.slice(0, 7) + "-01T00:00:00+08:00").toISOString();
+  const noon = new Date(today + "T12:00:00+08:00");
+  const mondayOffset = (noon.getUTCDay() + 6) % 7;
+  const monday = new Date(noon.getTime() - mondayOffset * 86400000);
+  const weekDates = Array.from({ length: 7 }, (_, index) => manilaDateKey(new Date(monday.getTime() + index * 86400000)));
+  const weekStart = manilaBounds(weekDates[0]).start;
+  const [todayResult, pendingResult, monthResult, weekResult] = await Promise.all([
+    db.from("appointments").select("id,booking_request_id,starts_at,status,booking_requests(first_name,last_name,treatment),doctor_profiles(name)").gte("starts_at", todayStart).lt("starts_at", tomorrowStart).in("status", ["confirmed", "completed"]).order("starts_at", { ascending: true }).limit(1000),
+    db.from("booking_requests").select("id", { count: "exact", head: true }).eq("preferred_date", today).eq("status", "pending"),
+    db.from("appointments").select("booking_request_id").gte("starts_at", monthStart).lt("starts_at", tomorrowStart).in("status", ["confirmed", "completed"]).limit(10000),
+    db.from("appointments").select("starts_at").gte("starts_at", weekStart).lt("starts_at", tomorrowStart).in("status", ["confirmed", "completed"]).limit(10000),
+  ]);
+  const appointments = (todayResult.error ? [] : todayResult.data ?? []).map((row: any) => ({
+    id: row.id, date: manilaDateKey(new Date(row.starts_at)), time: manilaTime(row.starts_at),
+    client: [row.booking_requests?.first_name, row.booking_requests?.last_name].filter(Boolean).join(" ") || "Patient not linked",
+    treatment: row.booking_requests?.treatment || "Not specified", doctor: row.doctor_profiles?.name || "Not assigned",
+    status: row.status === "completed" ? "Completed" as const : "Confirmed" as const, patientId: row.booking_request_id,
+  }));
+  const weekly = new Map(weekDates.map((date) => [date, 0]));
+  if (!weekResult.error) for (const row of weekResult.data ?? []) { const date = manilaDateKey(new Date(row.starts_at)); weekly.set(date, (weekly.get(date) ?? 0) + 1); }
+  const bookedPatientsThisMonth = monthResult.error ? 0 : new Set((monthResult.data ?? []).map((row) => row.booking_request_id)).size;
+  return { appointments, pendingToday: pendingResult.error ? 0 : pendingResult.count ?? 0, bookedPatientsThisMonth, weeklyCounts: weekDates.map((date) => ({ date, count: weekly.get(date) ?? 0 })) };
+}
