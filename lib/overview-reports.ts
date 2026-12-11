@@ -16,14 +16,15 @@ export type ReportBooking = {
 export type OverviewReportData = {
   sourceAvailable: boolean;
   todayRequests: ReportBooking[];
+  todayAppointments: Array<ReportBooking & { client: string }>;
   bookingRequests: {
     total: number; pending: number; confirmed: number; completed: number; cancelled: number; today: number;
     weekly: ReportBreakdownItem[]; byTreatment: ReportBreakdownItem[]; byDoctor: ReportBreakdownItem[]; byType: ReportBreakdownItem[];
   };
   treatments: { total: number; available: number; unavailable: number };
   doctors: { total: number; published: number };
-  patients: { total: null; source: "pending-patient-module" };
-  appointments: { total: null; source: "pending-appointments-module" };
+  patients: { total: number; source: "patients" };
+  appointments: { total: number; today: number; confirmed: number; completed: number; cancelled: number; source: "appointments" };
 };
 
 function database() {
@@ -42,6 +43,11 @@ function daysAgo(days: number, today: string) {
   const [year, month, day] = today.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day - days)).toISOString().slice(0, 10);
 }
+function manilaDayBounds(day: string) {
+  const start = new Date(`${day}T00:00:00+08:00`);
+  const end = new Date(start.getTime() + 86400000);
+  return { start: start.toISOString(), end: end.toISOString() };
+}
 function statusLabel(value: string): ReportBooking["status"] {
   const normalized = value.trim().toLowerCase();
   if (normalized === "pending") return "Pending";
@@ -59,26 +65,49 @@ function breakdown(values: string[]): ReportBreakdownItem[] {
   return [...counts.entries()].map(([label, count]) => ({ label, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
-export function emptyOverviewReportData(): OverviewReportData {
+function emptyOverviewReportData(): OverviewReportData {
   return {
     sourceAvailable: false,
     todayRequests: [],
+    todayAppointments: [],
     bookingRequests: { total: 0, pending: 0, confirmed: 0, completed: 0, cancelled: 0, today: 0, weekly: [], byTreatment: [], byDoctor: [], byType: [] },
     treatments: { total: 0, available: 0, unavailable: 0 },
     doctors: { total: 0, published: 0 },
-    patients: { total: null, source: "pending-patient-module" },
-    appointments: { total: null, source: "pending-appointments-module" },
+    patients: { total: 0, source: "patients" },
+    appointments: { total: 0, today: 0, confirmed: 0, completed: 0, cancelled: 0, source: "appointments" },
   };
 }
 
-/** Read-only, server-only aggregate queries. No patient names or contact details are selected. */
+function mapAppointment(row: any): ReportBooking & { client: string } {
+  const booking = row.booking_requests;
+  const doctor = row.doctor_profiles;
+  return {
+    id: row.id,
+    date: dateKey(new Date(row.starts_at)),
+    time: new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).format(new Date(row.starts_at)),
+    appointmentType: booking?.appointment_type ?? "Not specified",
+    treatment: booking?.treatment ?? "Not specified",
+    doctor: doctor?.name ?? "Not assigned",
+    status: statusLabel(row.status),
+    client: [booking?.first_name, booking?.last_name].filter(Boolean).join(" ") || "Patient not linked",
+  };
+}
+
+/** Server-only, read-only reporting queries. Appointment and patient figures use their own tables. */
 export async function getOverviewReportData(): Promise<OverviewReportData> {
   const db = database();
   if (!db) return emptyOverviewReportData();
   const today = dateKey(new Date());
   const weekStart = daysAgo(6, today);
-  const [bookingTotal, pending, confirmed, completed, cancelled, todayCount, todayRows, weekResult,
-    treatmentTotal, availableTreatments, unavailableTreatments, doctorTotal, publishedDoctors] = await Promise.all([
+  const { start: todayStart, end: tomorrowStart } = manilaDayBounds(today);
+
+  const [
+    bookingTotal, pending, confirmedRequests, completedRequests, cancelledRequests, todayRequestCount, todayRows, weekResult,
+    treatmentTotal, availableTreatments, unavailableTreatments, doctorTotal, publishedDoctors,
+    patientTotal, appointmentTotal, todayAppointmentRows, confirmedAppointments, completedAppointments, cancelledAppointments,
+  ] = await Promise.all([
     db.from("booking_requests").select("id", { count: "exact", head: true }),
     db.from("booking_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
     db.from("booking_requests").select("id", { count: "exact", head: true }).eq("status", "confirmed"),
@@ -94,15 +123,24 @@ export async function getOverviewReportData(): Promise<OverviewReportData> {
     db.from("treatments").select("id", { count: "exact", head: true }).eq("is_deleted", false).eq("is_available", false),
     db.from("doctor_profiles").select("id", { count: "exact", head: true }),
     db.from("doctor_profiles").select("id", { count: "exact", head: true }).eq("is_published", true),
+    db.from("patients").select("id", { count: "exact", head: true }),
+    db.from("appointments").select("id", { count: "exact", head: true }),
+    db.from("appointments").select("id,starts_at,status,booking_requests!appointments_booking_request_id_fkey(first_name,last_name,appointment_type,treatment),doctor_profiles!appointments_doctor_id_fkey(name)")
+      .gte("starts_at", todayStart).lt("starts_at", tomorrowStart).order("starts_at", { ascending: true }).limit(100),
+    db.from("appointments").select("id", { count: "exact", head: true }).eq("status", "confirmed"),
+    db.from("appointments").select("id", { count: "exact", head: true }).eq("status", "completed"),
+    db.from("appointments").select("id", { count: "exact", head: true }).eq("status", "cancelled"),
   ]);
-  const failed = [bookingTotal, pending, confirmed, completed, cancelled, todayCount, todayRows, weekResult,
-    treatmentTotal, availableTreatments, unavailableTreatments, doctorTotal, publishedDoctors].find((result) => result.error);
+
+  const failed = [bookingTotal, pending, confirmedRequests, completedRequests, cancelledRequests, todayRequestCount, todayRows, weekResult,
+    treatmentTotal, availableTreatments, unavailableTreatments, doctorTotal, publishedDoctors, patientTotal, appointmentTotal,
+    todayAppointmentRows, confirmedAppointments, completedAppointments, cancelledAppointments].find((result) => result.error);
   if (failed?.error) throw new Error("Unable to load Overview reporting data.");
 
-  const rows = weekResult.data ?? [];
+  const requestRows = weekResult.data ?? [];
   const weekly = new Map<string, number>();
   for (let offset = 6; offset >= 0; offset -= 1) weekly.set(daysAgo(offset, today), 0);
-  for (const row of rows) weekly.set(row.preferred_date, (weekly.get(row.preferred_date) ?? 0) + 1);
+  for (const row of requestRows) weekly.set(row.preferred_date, (weekly.get(row.preferred_date) ?? 0) + 1);
 
   return {
     sourceAvailable: true,
@@ -111,39 +149,54 @@ export async function getOverviewReportData(): Promise<OverviewReportData> {
       treatment: row.treatment ?? "Not specified", doctor: row.preferred_doctor ?? "Not specified",
       status: statusLabel(row.status),
     })),
+    todayAppointments: (todayAppointmentRows.data ?? []).map(mapAppointment),
     bookingRequests: {
-      total: bookingTotal.count ?? 0, pending: pending.count ?? 0, confirmed: confirmed.count ?? 0,
-      completed: completed.count ?? 0, cancelled: cancelled.count ?? 0, today: todayCount.count ?? 0,
+      total: bookingTotal.count ?? 0, pending: pending.count ?? 0, confirmed: confirmedRequests.count ?? 0,
+      completed: completedRequests.count ?? 0, cancelled: cancelledRequests.count ?? 0, today: todayRequestCount.count ?? 0,
       weekly: [...weekly.entries()].map(([label, count]) => ({ label, count })),
-      byTreatment: breakdown(rows.map((row) => row.treatment ?? "")),
-      byDoctor: breakdown(rows.map((row) => row.preferred_doctor ?? "")),
-      byType: breakdown(rows.map((row) => row.appointment_type ?? "")),
+      byTreatment: breakdown(requestRows.map((row) => row.treatment ?? "")),
+      byDoctor: breakdown(requestRows.map((row) => row.preferred_doctor ?? "")),
+      byType: breakdown(requestRows.map((row) => row.appointment_type ?? "")),
     },
     treatments: { total: treatmentTotal.count ?? 0, available: availableTreatments.count ?? 0, unavailable: unavailableTreatments.count ?? 0 },
     doctors: { total: doctorTotal.count ?? 0, published: publishedDoctors.count ?? 0 },
-    patients: { total: null, source: "pending-patient-module" },
-    appointments: { total: null, source: "pending-appointments-module" },
+    patients: { total: patientTotal.count ?? 0, source: "patients" },
+    appointments: {
+      total: appointmentTotal.count ?? 0,
+      today: (todayAppointmentRows.data ?? []).length,
+      confirmed: confirmedAppointments.count ?? 0,
+      completed: completedAppointments.count ?? 0,
+      cancelled: cancelledAppointments.count ?? 0,
+      source: "appointments",
+    },
   };
 }
 
-/** Privacy-minimized records for client-side date filters and exports. */
+/** Date-filtered report records are actual appointments joined to their booking and doctor records. */
 export async function getReportBookings(): Promise<{ sourceAvailable: boolean; bookings: ReportBooking[] }> {
   const db = database();
   if (!db) return { sourceAvailable: false, bookings: [] };
   const pageSize = 1000;
   const bookings: ReportBooking[] = [];
   for (let from = 0; ; from += pageSize) {
-    const { data, error } = await db.from("booking_requests")
-      .select("id,preferred_date,preferred_time,appointment_type,treatment,preferred_doctor,status")
-      .order("preferred_date", { ascending: false }).order("preferred_time", { ascending: false })
+    const { data, error } = await db.from("appointments")
+      .select("id,starts_at,status,booking_requests!appointments_booking_request_id_fkey(appointment_type,treatment),doctor_profiles!appointments_doctor_id_fkey(name)")
+      .order("starts_at", { ascending: false })
       .range(from, from + pageSize - 1);
-    if (error) throw new Error("Unable to load report booking data.");
+    if (error) throw new Error("Unable to load appointment report data.");
     const rows = data ?? [];
-    bookings.push(...rows.map((row) => ({
-      id: row.id, date: row.preferred_date, time: row.preferred_time, appointmentType: row.appointment_type,
-      treatment: row.treatment ?? "Not specified", doctor: row.preferred_doctor ?? "Not specified",
-      status: statusLabel(row.status),
-    })));
+    bookings.push(...rows.map((row) => {
+      const mapped = mapAppointment(row);
+      return {
+        id: mapped.id,
+        date: mapped.date,
+        time: mapped.time,
+        appointmentType: mapped.appointmentType,
+        treatment: mapped.treatment,
+        doctor: mapped.doctor,
+        status: mapped.status,
+      };
+    }));
     if (rows.length < pageSize) break;
   }
   return { sourceAvailable: true, bookings };
