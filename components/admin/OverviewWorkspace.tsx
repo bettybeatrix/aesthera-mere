@@ -4,24 +4,15 @@ import Link from "next/link";
 import { ChevronRightIcon } from "@/components/Icons";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode, type SVGProps } from "react";
 import AppointmentEditor from "@/components/admin/AppointmentEditor";
-import { linkPatientBookings } from "@/components/admin/patientLinks";
-import { listAppointmentRecords, saveAppointmentRecords } from "@/lib/appointment-data";
 import { recordAdminAuditEntries, type NewAdminAuditEntry } from "@/lib/admin-audit";
 import type { AppointmentCore } from "@/types/clinic";
 
-type Status = "Pending" | "Confirmed" | "Completed";
+type Status = "Pending" | "Confirmed" | "Completed" | "Cancelled";
 type Appointment = Omit<AppointmentCore, "status"> & { status: Status; [key: string]: unknown };
 type PromoSummary = { id: string; title: string; badge: string };
 type Props = { treatmentCount: number; categoryCount: number; resultCount: number; promos: PromoSummary[]; promoCount: number; reportData: import("@/lib/overview-reports").OverviewReportData };
 type IconProps = SVGProps<SVGSVGElement>;
 
-const seedAppointments: Appointment[] = [
-  { id: "APT-1024", time: "09:00", client: "Sofia Reyes", treatment: "Oxy Radiance Facial", doctor: "Dr. Raine", status: "Confirmed" },
-  { id: "APT-1025", time: "10:30", client: "Bianca Lim", treatment: "Skin consultation", doctor: "Dr. Dan", status: "Confirmed" },
-  { id: "APT-1026", time: "13:00", client: "Mika Santos", treatment: "Thera JuveLook", doctor: "Dr. Raine", status: "Pending" },
-  { id: "APT-1027", time: "14:30", client: "Claire Yu", treatment: "Ultraformer MPT", doctor: "Dr. Dan", status: "Confirmed" },
-  { id: "APT-1028", time: "16:00", client: "Andrea Cruz", treatment: "Aqua Reset Facial", doctor: "Dr. Raine", status: "Pending" },
-];
 const chartDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function Icon({ children, ...props }: IconProps) {
@@ -47,8 +38,15 @@ function auditFailure(events: NewAdminAuditEntry[]) {
 }
 
 export default function OverviewWorkspace({ treatmentCount, categoryCount, resultCount, promos, promoCount, reportData }: Props) {
-  const [appointments, setAppointments] = useState(() => linkPatientBookings(seedAppointments));
-  const [hydrated, setHydrated] = useState(false);
+  const [appointments, setAppointments] = useState<Appointment[]>(() => reportData.todayAppointments.map((item) => ({
+    id: item.id,
+    date: item.date,
+    time: item.time,
+    client: item.client,
+    treatment: item.treatment,
+    doctor: item.doctor,
+    status: "Confirmed",
+  })));
   const [formOpen, setFormOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
