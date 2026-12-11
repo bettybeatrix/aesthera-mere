@@ -66,7 +66,7 @@ function breakdown(values: string[]): ReportBreakdownItem[] {
   return [...counts.entries()].map(([label, count]) => ({ label, count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
-function emptyOverviewReportData(): OverviewReportData {
+export function emptyOverviewReportData(): OverviewReportData {
   return {
     sourceAvailable: false,
     todayRequests: [],
