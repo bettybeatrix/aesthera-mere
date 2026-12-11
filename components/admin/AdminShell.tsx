@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { ChevronRightIcon } from "@/components/Icons";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -161,9 +161,7 @@ function AdminWorkspaceShell({ children, role }: { children: ReactNode; role: Wo
       if (process.env.NODE_ENV === "development") {
         await fetch("/api/admin/dev-session", { method: "DELETE" }).catch(() => null);
       }
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-      if (url && key) await createClient(url, key).auth.signOut();
+      await createSupabaseBrowserClient().auth.signOut();
     } finally {
       router.replace("/");
       router.refresh();
