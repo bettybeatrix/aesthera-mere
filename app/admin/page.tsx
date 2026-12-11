@@ -20,10 +20,7 @@ async function AdminDashboardContent() {
   const results = await getPublicResults();
   const treatmentCategories = await getPublicTreatmentCategories();
   const databaseData = await getOverviewDatabaseData();
-  const treatmentCount = treatmentCategories.reduce(
-    (total, category) => total + category.groups.reduce((groupTotal, group) => groupTotal + group.treatments.length, 0),
-    0,
-  );
+  const treatmentCount = databaseData.treatments.total;
 
   return (
     <OverviewWorkspace
