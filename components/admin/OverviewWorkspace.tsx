@@ -6,24 +6,15 @@ import { ChevronRightIcon } from "@/components/Icons";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode, type SVGProps } from "react";
 import AppointmentEditor from "@/components/admin/AppointmentEditor";
 import { clinicWorkspaceHref } from "@/lib/admin-role-access";
-import { linkPatientBookings } from "@/components/admin/patientLinks";
-import { listAppointmentRecords, saveAppointmentRecords } from "@/lib/appointment-data";
 import { recordAdminAuditEntries, type NewAdminAuditEntry } from "@/lib/admin-audit";
 import type { AppointmentCore } from "@/types/clinic";
 
 type Status = "Pending" | "Confirmed" | "Completed";
 type Appointment = Omit<AppointmentCore, "status"> & { status: Status; [key: string]: unknown };
 type PromoSummary = { id: string; title: string; badge: string };
-type Props = { treatmentCount: number; categoryCount: number; resultCount: number; promos: PromoSummary[]; promoCount: number };
+type Props = { treatmentCount: number; categoryCount: number; resultCount: number; promos: PromoSummary[]; promoCount: number; databaseData: import("@/lib/admin-overview-data").OverviewDatabaseData };
 type IconProps = SVGProps<SVGSVGElement>;
 
-const seedAppointments: Appointment[] = [
-  { id: "APT-1024", time: "09:00", client: "Sofia Reyes", treatment: "Oxy Radiance Facial", doctor: "Dr. Raine", status: "Confirmed" },
-  { id: "APT-1025", time: "10:30", client: "Bianca Lim", treatment: "Skin consultation", doctor: "Dr. Dan", status: "Confirmed" },
-  { id: "APT-1026", time: "13:00", client: "Mika Santos", treatment: "Thera JuveLook", doctor: "Dr. Raine", status: "Pending" },
-  { id: "APT-1027", time: "14:30", client: "Claire Yu", treatment: "Ultraformer MPT", doctor: "Dr. Dan", status: "Confirmed" },
-  { id: "APT-1028", time: "16:00", client: "Andrea Cruz", treatment: "Aqua Reset Facial", doctor: "Dr. Raine", status: "Pending" },
-];
 const chartDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function Icon({ children, ...props }: IconProps) {
@@ -48,29 +39,13 @@ function auditFailure(events: NewAdminAuditEntry[]) {
   catch (error) { return ` Audit history could not be updated: ${error instanceof Error ? error.message : "unknown storage error"}`; }
 }
 
-export default function OverviewWorkspace({ treatmentCount, categoryCount, resultCount, promos, promoCount }: Props) {
+export default function OverviewWorkspace({ treatmentCount, categoryCount, resultCount, promos, promoCount, databaseData }: Props) {
   const pathname = usePathname();
   const workspaceHref = (href: string) => clinicWorkspaceHref(href, pathname);
-  const [appointments, setAppointments] = useState(() => linkPatientBookings(seedAppointments));
-  const [hydrated, setHydrated] = useState(false);
+  const [appointments, setAppointments] = useState<Appointment[]>(databaseData.appointments.map((item) => ({ id: item.id, date: item.date, time: item.time, client: item.client, treatment: item.treatment, doctor: item.doctor, status: item.status, patientId: item.patientId })));
   const [formOpen, setFormOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
-
-  useEffect(() => {
-    queueMicrotask(() => { void (async () => {
-      try {
-        const saved = await listAppointmentRecords();
-        if (saved) setAppointments(linkPatientBookings(saved as Appointment[]));
-      } catch { /* Keep the sample schedule when browser storage is unavailable. */ }
-      setHydrated(true);
-    })(); });
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    void saveAppointmentRecords(appointments).catch(() => { /* The overview still works for the current session without storage. */ });
-  }, [appointments, hydrated]);
 
   useEffect(() => {
     if (!formOpen && !selectedId) return;
@@ -87,16 +62,15 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
 
   const selected = appointments.find((item) => item.id === selectedId) ?? null;
   const currentAppointments = useMemo(() => appointments.filter((item) => !item.date || item.date === manilaDateKey()), [appointments]);
-  const pendingCount = currentAppointments.filter((item) => item.status === "Pending").length;
+  const pendingCount = databaseData.pendingToday;
   const confirmedCount = currentAppointments.filter((item) => item.status === "Confirmed").length;
   const sortedAppointments = useMemo(() => [...currentAppointments].sort((a, b) => a.time.localeCompare(b.time)), [currentAppointments]);
-  const currentMonth = manilaDateKey().slice(0, 7);
-  const monthlyPatients = new Set(appointments.filter((item) => item.date?.startsWith(currentMonth)).map((item) => item.patientId ?? item.client.trim().toLowerCase())).size;
+  const monthlyPatients = databaseData.bookedPatientsThisMonth;
   const manilaToday = new Date(`${manilaDateKey()}T12:00:00+08:00`);
   const weekday = (manilaToday.getUTCDay() + 6) % 7;
   const weekStart = new Date(manilaToday.getTime() - weekday * 86400000);
   const weekDates = chartDays.map((_, index) => new Date(weekStart.getTime() + index * 86400000).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }));
-  const weeklyCounts = weekDates.map((date) => appointments.filter((item) => item.date === date).length);
+  const weeklyCounts = weekDates.map((date) => databaseData.weeklyCounts.find((item) => item.date === date)?.count ?? 0);
   const weeklyTotal = weeklyCounts.reduce((sum, count) => sum + count, 0);
   const chartValues = weeklyCounts.map((count) => count ? Math.max(12, count / Math.max(...weeklyCounts, 1) * 100) : 2);
   const today = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", weekday: "long", month: "long", day: "numeric" }).format(new Date());
@@ -119,7 +93,7 @@ export default function OverviewWorkspace({ treatmentCount, categoryCount, resul
       recordId: next.id,
       summary: `Created a booking for ${client}.`,
     }]);
-    setAppointments((current) => linkPatientBookings([...current, next]));
+    setAppointments((current) => [...current, next]);
     setFormOpen(false);
     setSelectedId(next.id);
     setNotice(`${client} was added to the schedule.${auditWarning}`);
