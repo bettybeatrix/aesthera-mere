@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import FAQContent from "./FAQContent";
-import { getPublicFAQs } from "@/lib/public-content";
+import { getPublicFAQsWithCare } from "@/lib/public-content";
 import { Suspense } from "react";
 import PublicPageFallback from "@/components/PublicPageFallback";
 
@@ -15,7 +15,7 @@ export default function FAQPage() {
 }
 
 async function FAQContentData() {
-  const items = await getPublicFAQs();
+  const items = await getPublicFAQsWithCare();
   return (
     <>
       <main className="min-h-screen bg-[#FFFCF3] text-[#4C5534]">

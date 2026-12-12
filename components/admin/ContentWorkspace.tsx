@@ -1,11 +1,12 @@
 "use client";
 
+import WebsitePublicationsEditor from "./WebsitePublicationsEditor";
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FAQ_CATEGORIES } from "@/app/faq/faqData";
 import type { ContentCategory, ContentEntry, ContentStatus } from "@/types/content";
 
-type Props = { initialEntries: ContentEntry[] };
+type Props = { initialEntries: ContentEntry[]; managePublications?: boolean };
 type FormState = Omit<ContentEntry, "id" | "updatedAt">;
 
 const categories: ContentCategory[] = [
@@ -37,7 +38,7 @@ function statusClass(status: ContentStatus) {
     : "border-[#B68D54]/25 bg-[#F8F0DF] text-[#8A6940]";
 }
 
-export default function ContentWorkspace({ initialEntries }: Props) {
+export default function ContentWorkspace({ initialEntries, managePublications = false }: Props) {
   const router = useRouter();
   const [items, setItems] = useState(initialEntries);
   const [saving, setSaving] = useState(false);
@@ -290,6 +291,7 @@ export default function ContentWorkspace({ initialEntries }: Props) {
             </div>
           </div>
         </section>
+        {managePublications && <WebsitePublicationsEditor />}
       </div>
 
       {formOpen && (

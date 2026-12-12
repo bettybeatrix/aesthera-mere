@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
+import LegalPublication from "@/components/LegalPublication";
 import PrivacySectionNav from "@/components/PrivacySectionNav";
 import { CalendarIcon } from "@/components/Icons";
 import { getPublicClinicDetails } from "@/lib/public-content";
@@ -89,6 +90,7 @@ export default function PrivacyPolicyPage() {
           </header>
 
           {/* Main Content */}
+          <Suspense fallback={null}><LegalPublication id="privacy-policy">{(override) => (
           <div className="grid items-start gap-10 border-t border-[#4C5534]/20 pt-10 md:grid-cols-[220px_minmax(0,1fr)] md:gap-14 lg:gap-20">
 
 
@@ -127,12 +129,12 @@ export default function PrivacyPolicyPage() {
                 <h2 className={headingClass}>
                   Who is responsible
                 </h2>
-
+                {override("responsible", <>
                 <p className={bodyClass}>
                   Aesthera Mère Beauty Creations is the clinic
                   identified on this website.
                 </p>
-
+                </>)}
                 <Suspense fallback={null}><PrivacyContactDetails /></Suspense>
               </section>
 
@@ -140,7 +142,7 @@ export default function PrivacyPolicyPage() {
                 <h2 className={headingClass}>
                   Information you enter
                 </h2>
-
+                {override("information", <>
                 <p className={bodyClass}>
                   Our appointment form may ask for your name,
                   contact number, email address, appointment
@@ -164,13 +166,14 @@ export default function PrivacyPolicyPage() {
                   To arrange an appointment or discuss
                   your care, contact the clinic directly.
                 </p>
+                </>)}
               </section>
 
               <section id="contact" className={sectionClass}>
                 <h2 className={headingClass}>
                   Contacting the clinic
                 </h2>
-
+                {override("contact", <>
                 <p className={bodyClass}>
                   If you contact us by phone, messaging
                   applications, social media, or in person,
@@ -186,13 +189,14 @@ export default function PrivacyPolicyPage() {
                   protected, or retained, please contact
                   the clinic before sharing sensitive details.
                 </p>
+                </>)}
               </section>
 
               <section id="storage" className={sectionClass}>
                 <h2 className={headingClass}>
                   Cookies & outside services
                 </h2>
-
+                {override("storage", <>
                 <p className={bodyClass}>
                   Our website stores your cookie preference
                   in your browser&apos;s local storage under
@@ -227,13 +231,14 @@ export default function PrivacyPolicyPage() {
                   may also process technical information
                   necessary to deliver the website.
                 </p>
+                </>)}
               </section>
 
               <section id="retention" className={sectionClass}>
                 <h2 className={headingClass}>
                   How long information remains
                 </h2>
-
+                {override("retention", <>
                 <p className={bodyClass}>
                   Appointment preview details are maintained
                   only in the current page session and are
@@ -253,13 +258,14 @@ export default function PrivacyPolicyPage() {
                   Please contact the clinic or the relevant
                   service for more information.
                 </p>
+                </>)}
               </section>
 
               <section id="rights" className={sectionClass}>
                 <h2 className={headingClass}>
                   Your privacy rights
                 </h2>
-
+                {override("rights", <>
                 <p className={bodyClass}>
                   Under the Philippine Data Privacy Act of
                   2012, you have certain rights concerning
@@ -295,13 +301,14 @@ export default function PrivacyPolicyPage() {
                     National Privacy Commission
                   </a>.
                 </p>
+                </>)}
               </section>
 
               <section id="updates" className={sectionClass}>
                 <h2 className={headingClass}>
                   Changes to this policy
                 </h2>
-
+                {override("updates", <>
                 <p className={bodyClass}>
                   We may update this Privacy Policy when
                   website features, data handling practices,
@@ -313,10 +320,12 @@ export default function PrivacyPolicyPage() {
                   updated date shown above will be changed
                   to reflect the revision.
                 </p>
+                </>)}
               </section>
 
             </article>
           </div>
+          )}</LegalPublication></Suspense>
         </div>
       </main>
 

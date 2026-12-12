@@ -88,9 +88,8 @@ sections stay published; FAQ entries can be added, moved to draft, or removed.
 
 For a new environment, apply `supabase/migrations/20261209010000_site_content.sql`
 and run `node --env-file=.env.local scripts/seed-content.mjs`. The seed inserts only
-missing entries and preserves current website copy. Privacy Policy and Terms remain
-structured public pages outside this editor. The old care and blog placeholders
-have no public page and are no longer listed as publishable content.
+missing entries and preserves current website copy. The existing legal pages and Safety & Aftercare FAQ have a dedicated publishing
+section as described under Website publications and booking policies.
 
 ### Treatment results
 
@@ -171,6 +170,23 @@ The seed inserts missing treatments only. Admin login remains deferred, so anyon
 ### Clinic settings
 
 The Settings page edits the same seven `site_content` records used by the public website: address, phone, regular and closed hours, and Facebook, Instagram, and TikTok links. These values appear on the Contact page, footer, consultation sections, and in the website assistant. The Content editor uses the same records, so edits from either page stay in sync after navigation or reload. The former browser-only clinic settings and booking policy fields were removed because they did not update any public page or booking rule.
+
+### Website publications and booking policies
+
+Apply `supabase/migrations/20261212093213_managed_content_and_booking_rules.sql`
+to an isolated test database before previewing these editors. Configure
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
+`SUPABASE_SECRET_KEY`, and server-only `SUPERADMIN_EMAILS` with the comma-separated
+emails of existing, verified Supabase Auth users authorized to manage policy.
+The editors use real Supabase sessions even in protected previews.
+
+Open `/superadmin/content` for legal publishing and Safety & Aftercare guidance,
+and `/superadmin/settings` for booking policies. The migration leaves the original
+legal copy published, booking rules inactive, and existing requests untouched.
+Unpublishing the Privacy Policy pauses new online requests until it is republished
+so the form can continue to require readable privacy information. Deposit rules
+are recorded with applicable requests. Percentage deposits use the clinic-confirmed
+price and the website does not process payments.
 
 ## Getting Started
 

@@ -1,5 +1,6 @@
 "use client";
 
+import ClinicBookingRulesEditor from "./ClinicBookingRulesEditor";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { ContentEntry } from "@/types/content";
@@ -109,5 +110,6 @@ export default function SettingsWorkspace({ initialEntries }: Props) {
       {notice && <p role="status" className="rounded-xl bg-[#e8eee6] px-4 py-3 font-montserrat text-[10px] text-[#405745]">{notice}</p>}
       <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={!dirty || saving} onClick={() => { setValues(saved); setNotice(""); }} className="min-h-11 rounded-full border border-[#334b39]/15 px-5 font-montserrat text-[9px] font-bold uppercase text-[#536057] disabled:opacity-40">Discard changes</button><button type="submit" disabled={!dirty || saving} className="min-h-11 rounded-full bg-[#344c38] px-6 font-montserrat text-[9px] font-bold uppercase text-white disabled:opacity-40">{saving ? "Saving…" : "Save settings"}</button></div>
     </form>
+    <ClinicBookingRulesEditor />
   </div></main>;
 }

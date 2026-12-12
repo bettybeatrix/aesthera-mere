@@ -9,7 +9,7 @@ import Treatments from "@/app/admin/treatments/page";
 import Promotions from "@/app/admin/promotions/page";
 import Results from "@/app/admin/results/page";
 import Testimonials from "@/app/admin/testimonials/page";
-import Content from "@/app/admin/content/page";
+import ContentPage from "@/components/admin/ContentPage";
 import Reports from "@/app/admin/reports/page";
 import Users from "@/app/admin/users/page";
 import Settings from "@/app/admin/settings/page";
@@ -19,7 +19,7 @@ import Overview from "@/app/admin/page";
 const pages: Record<string, ComponentType> = {
   overview: Overview, appointments: Appointments, calendar: Calendar, patients: Patients, homepage: Homepage,
   doctors: Doctors, treatments: Treatments, promotions: Promotions, results: Results,
-  testimonials: Testimonials, content: Content, reports: Reports,
+  testimonials: Testimonials, content: () => <ContentPage managePublications />, reports: Reports,
   users: Users, settings: Settings, "audit-logs": AuditLogs,
 };
 

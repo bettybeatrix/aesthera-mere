@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
+import LegalPublication from "@/components/LegalPublication";
 import TermsSectionNav from "@/components/TermsSectionNav";
 import { CalendarIcon } from "@/components/Icons";
 import { getPublicClinicDetails } from "@/lib/public-content";
@@ -104,6 +105,7 @@ export default function TermsPage() {
           </header>
 
           {/* Main Layout */}
+          <Suspense fallback={null}><LegalPublication id="terms">{(override) => (
           <div className="grid items-start gap-10 border-t border-[#4C5534]/20 pt-10 md:grid-cols-[220px_minmax(0,1fr)] md:gap-14 lg:gap-20">
 
 
@@ -146,7 +148,7 @@ export default function TermsPage() {
                 <h2 className={headingClass}>
                   Acceptance of terms
                 </h2>
-
+                {override("acceptance", <>
                 <p className={bodyClass}>
                   Welcome to the official website of
                   Aesthera Mère Beauty Creations.
@@ -163,6 +165,7 @@ export default function TermsPage() {
                   or consent forms required for
                   clinic services.
                 </p>
+                </>)}
               </section>
 
               {/* 2. Website Information */}
@@ -173,7 +176,7 @@ export default function TermsPage() {
                 <h2 className={headingClass}>
                   Website information
                 </h2>
-
+                {override("website", <>
                 <p className={bodyClass}>
                   This website provides general information
                   about Aesthera Mère, including our
@@ -194,6 +197,7 @@ export default function TermsPage() {
                   the clinic directly to confirm
                   information before making arrangements.
                 </p>
+                </>)}
               </section>
 
               {/* 3. Appointments */}
@@ -204,7 +208,7 @@ export default function TermsPage() {
                 <h2 className={headingClass}>
                   Appointments & inquiries
                 </h2>
-
+                {override("appointments", <>
                 <p className={bodyClass}>
                   Our website may provide an appointment
                   form allowing visitors to select
@@ -239,6 +243,7 @@ export default function TermsPage() {
                   for emergencies or urgent
                   medical concerns.
                 </p>
+                </>)}
               </section>
 
               {/* 4. Treatments */}
@@ -249,7 +254,7 @@ export default function TermsPage() {
                 <h2 className={headingClass}>
                   Treatments & results
                 </h2>
-
+                {override("treatments", <>
                 <p className={bodyClass}>
                   Treatment descriptions, expected
                   benefits, estimated durations,
@@ -279,6 +284,7 @@ export default function TermsPage() {
                   medical evaluation, diagnosis,
                   or individualized treatment advice.
                 </p>
+                </>)}
               </section>
 
               {/* 5. Pricing */}
@@ -289,7 +295,7 @@ export default function TermsPage() {
                 <h2 className={headingClass}>
                   Pricing & promotions
                 </h2>
-
+                {override("pricing", <>
                 <p className={bodyClass}>
                   Treatment prices, promotional offers,
                   packages, and discounts displayed
@@ -318,6 +324,7 @@ export default function TermsPage() {
                   a separate cancellation or
                   refund policy.
                 </p>
+                </>)}
               </section>
 
               {/* 6. Acceptable Use */}
@@ -328,7 +335,7 @@ export default function TermsPage() {
                 <h2 className={headingClass}>
                   Acceptable use
                 </h2>
-
+                {override("conduct", <>
                 <p className={bodyClass}>
                   Visitors are expected to use
                   this website responsibly and
@@ -352,6 +359,7 @@ export default function TermsPage() {
                   misleading, harmful, or
                   inappropriate content.
                 </p>
+                </>)}
               </section>
 
               {/* 7. External Services */}
@@ -362,7 +370,7 @@ export default function TermsPage() {
                 <h2 className={headingClass}>
                   External services
                 </h2>
-
+                {override("external", <>
                 <p className={bodyClass}>
                   Our website may provide links
                   to external platforms, including
@@ -384,6 +392,7 @@ export default function TermsPage() {
                   or interacting with
                   third-party platforms.
                 </p>
+                </>)}
               </section>
 
               {/* 8. Intellectual Property */}
@@ -394,7 +403,7 @@ export default function TermsPage() {
                 <h2 className={headingClass}>
                   Intellectual property
                 </h2>
-
+                {override("ownership", <>
                 <p className={bodyClass}>
                   The Aesthera Mère name, branding,
                   original website materials,
@@ -419,6 +428,7 @@ export default function TermsPage() {
                   materials may belong to
                   their respective owners.
                 </p>
+                </>)}
               </section>
 
               {/* 9. Disclaimer */}
@@ -429,7 +439,7 @@ export default function TermsPage() {
                 <h2 className={headingClass}>
                   Website disclaimers
                 </h2>
-
+                {override("disclaimer", <>
                 <p className={bodyClass}>
                   We make reasonable efforts
                   to maintain the website and
@@ -457,6 +467,7 @@ export default function TermsPage() {
                   that cannot lawfully be excluded
                   or limited under applicable law.
                 </p>
+                </>)}
               </section>
 
               {/* 10. Changes */}
@@ -467,7 +478,7 @@ export default function TermsPage() {
                 <h2 className={headingClass}>
                   Changes to these terms
                 </h2>
-
+                {override("changes", <>
                 <p className={bodyClass}>
                   Aesthera Mère may update these
                   Terms of Use as website features,
@@ -482,6 +493,7 @@ export default function TermsPage() {
                   Visitors are encouraged
                   to review this page periodically.
                 </p>
+                </>)}
               </section>
 
               {/* 11. Contact */}
@@ -492,7 +504,7 @@ export default function TermsPage() {
                 <h2 className={headingClass}>
                   Contact information
                 </h2>
-
+                {override("contact", <>
                 <p className={bodyClass}>
                   If you have questions about
                   these Terms of Use, the
@@ -501,12 +513,13 @@ export default function TermsPage() {
                   our services, you may contact
                   Aesthera Mère Beauty Creations.
                 </p>
-
+                </>)}
                 <Suspense fallback={null}><TermsContactDetails /></Suspense>
               </section>
 
             </article>
           </div>
+          )}</LegalPublication></Suspense>
         </div>
       </main>
 

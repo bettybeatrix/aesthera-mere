@@ -9,6 +9,7 @@ import { getContentEntries, publishedContent } from "@/lib/site-content";
 import type { HomeDoctor } from "@/data/doctor-page";
 import { getDoctorProfiles } from "@/lib/doctors";
 import { getPromos } from "@/lib/promos";
+import { readPublicPublications } from "@/lib/clinic-management-db";
 
 /** Public page data boundary. Current values are the existing frontend seeds. */
 export async function getPublicTreatmentCategories(): Promise<TreatmentCategory[]> {
@@ -72,6 +73,23 @@ export async function getPublicTestimonials() {
 export async function getPublicFAQs(): Promise<FAQItem[]> {
   return (await getContentEntries()).filter((item) => item.category === "FAQ" && item.status === "published" && item.faqCategory)
     .map((item) => ({ id: item.id.replace(/^faq-/, ""), category: item.faqCategory!, question: item.title, answer: item.body }));
+}
+
+export async function getPublicFAQsWithCare(): Promise<FAQItem[]> {
+  const ids = ["pre-treatment-care", "post-treatment-care"] as const;
+  const [faq, care] = await Promise.all([getPublicFAQs(), readPublicPublications([...ids])]);
+  for (const id of ids) {
+    const publication = care.get(id);
+    if (publication?.visibility === "published" && publication.published?.body) {
+      faq.push({
+        id: `managed-${id}`,
+        category: "Safety & Aftercare",
+        question: id === "pre-treatment-care" ? "How should I prepare for treatment?" : "How should I care for my skin after treatment?",
+        answer: publication.published.body,
+      });
+    }
+  }
+  return faq;
 }
 
 export async function getPublicDoctorPageProfiles() {

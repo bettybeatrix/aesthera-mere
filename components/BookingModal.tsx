@@ -12,6 +12,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
 import type { BookingTreatmentOption } from "@/lib/public-content";
 import { CLASSPASS_URL } from "@/lib/classpass";
 import { BOOKING_TIME_SLOTS } from "@/lib/booking-request";
+import { minimumNoticeError, type BookingTerms } from "@/lib/clinic-booking-rules";
 
 type BookingModalProps = {
   onClose: () => void;
@@ -111,6 +112,9 @@ export default function BookingModal({
   const [notes, setNotes] = useState("");
   const [privacy, setPrivacy] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [terms, setTerms] = useState<BookingTerms | null>(null);
+  const [checkingTerms, setCheckingTerms] = useState(false);
+  const [previewError, setPreviewError] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -214,10 +218,26 @@ export default function BookingModal({
     setTime("");
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!date || !time || !privacy) return;
-    setPreview(true);
+    if (!date || !time || !privacy || checkingTerms) return;
+    setCheckingTerms(true);
+    setPreviewError("");
+    setSubmitError("");
+    try {
+      const params = new URLSearchParams({ type: appointmentType, treatment });
+      const response = await fetch(`/api/booking-requests?${params}`, { cache: "no-store" });
+      const result: { terms?: BookingTerms; error?: string } = await response.json();
+      if (!response.ok || !result.terms) throw new Error(result.error || "Unable to check clinic booking terms.");
+      const notice = minimumNoticeError(date, time, result.terms.minimumNoticeHours);
+      if (notice) throw new Error(notice);
+      setTerms(result.terms);
+      setPreview(true);
+    } catch (error) {
+      setPreviewError(error instanceof Error ? error.message : "Unable to check clinic booking terms.");
+    } finally {
+      setCheckingTerms(false);
+    }
   }
 
   async function confirmRequest() {
@@ -230,9 +250,10 @@ export default function BookingModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ firstName, lastName, phone, email, date, time,
-          appointmentType, consultationType, treatment, doctor, notes, privacyAccepted: privacy }),
+          appointmentType, consultationType, treatment, doctor, notes, privacyAccepted: privacy, termsVersion: terms?.version }),
       });
-      const result: { id?: string; error?: string } = await response.json();
+      const result: { id?: string; error?: string; terms?: BookingTerms } = await response.json();
+      if (response.status === 409 && result.terms) setTerms(result.terms);
       if (!response.ok || !result.id) throw new Error(result.error || "Could not send your request.");
       setRequestId(result.id);
       setSubmitted(true);
@@ -256,7 +277,7 @@ export default function BookingModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="booking-title"
-        className={`booking-panel relative flex min-h-[100dvh] w-full flex-col bg-[#F6F3ED] shadow-[0_25px_80px_rgba(0,0,0,0.18)] md:min-h-0 md:rounded-[22px] ${preview || submitted ? "md:h-[540px] md:max-w-[820px]" : "md:max-w-[960px]"}`}
+        className={`booking-panel relative flex min-h-[100dvh] w-full flex-col bg-[#F6F3ED] shadow-[0_25px_80px_rgba(0,0,0,0.18)] md:min-h-0 md:rounded-[22px] ${preview || submitted ? `md:max-w-[820px] ${preview && (terms?.deposit || terms?.cancellationPolicy) ? "md:min-h-[540px] lg:max-h-[95dvh] lg:overflow-y-auto" : "md:h-[540px]"}` : "md:max-w-[960px]"}`}
       >
         <button
           ref={closeRef}
@@ -353,6 +374,18 @@ export default function BookingModal({
                 <div><p className="text-[10px] uppercase text-[#80755F]">Additional Notes</p><p className="mt-1 break-words">{notes || "No additional notes provided."}</p></div>
               </div>
             </div>
+            {(terms?.cancellationPolicy || terms?.deposit) && (
+              <div className="mt-3 grid gap-3 rounded-[13px] border border-[#E3DDD1] bg-white p-4 font-montserrat text-[11px] text-[#4C5534]">
+                {terms.cancellationPolicy && <div><p className="font-semibold">Cancellation policy</p><p className="whitespace-pre-wrap break-words">{terms.cancellationPolicy}</p></div>}
+                {terms.deposit && <div>
+                  <p className="font-semibold">Deposit required</p>
+                  <p>{terms.deposit.kind === "percentage" ? `${terms.deposit.amount}% of the clinic-confirmed price`
+                    : new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(terms.deposit.amount)}
+                    {" · "}{terms.deposit.refundable ? "Refundable" : "Non-refundable"}</p>
+                  <p className="whitespace-pre-wrap break-words">{terms.deposit.instructions}</p>
+                </div>}
+              </div>
+            )}
             {submitError && <p role="alert" className="booking-feedback mt-3 rounded-lg border border-[#9a4d42]/20 bg-[#9a4d42]/5 px-3 py-2 font-montserrat text-[12px] text-[#8a4036]">{submitError}</p>}
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
               <button type="button" onClick={() => setPreview(false)} className="min-h-11 rounded-full border border-[#C9C6B8] px-6 font-montserrat text-[12px] text-[#4C5534] hover:bg-white sm:flex-1">Back to Booking</button>
@@ -363,6 +396,7 @@ export default function BookingModal({
           <form
             id="booking-form"
             onSubmit={handleSubmit}
+            inert={checkingTerms}
             className="booking-step-enter grid items-start gap-4 px-4 pb-2 lg:grid-cols-[0.92fr_1.08fr] lg:px-6"
           >
             {/* LEFT WHITE CARD */}
@@ -652,6 +686,7 @@ export default function BookingModal({
           </form>
         )}
 
+        {!preview && !submitted && previewError && <p role="alert" className="mx-5 mt-2 rounded-lg border border-[#9a4d42]/20 bg-[#9a4d42]/5 px-3 py-2 font-montserrat text-[12px] text-[#8a4036]">{previewError}</p>}
         {!preview && !submitted && (
           <footer className="shrink-0 border-t border-[#E3DDD1] bg-[#F6F3ED] px-4 py-2 md:px-6">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
@@ -670,11 +705,11 @@ export default function BookingModal({
               <button
                 type="submit"
                 form="booking-form"
-                disabled={!bookingReady}
+                disabled={!bookingReady || checkingTerms}
                 aria-describedby="booking-readiness"
                 className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#4C5534] px-6 py-3 font-montserrat text-[12px] font-medium text-white transition hover:bg-[#39432D] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4C5534] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Preview Appointment Request <ChevronRightIcon className="h-4 w-4" />
+                {checkingTerms ? "Checking terms…" : "Preview Appointment Request"} <ChevronRightIcon className="h-4 w-4" />
               </button>
             </div>
           </footer>
