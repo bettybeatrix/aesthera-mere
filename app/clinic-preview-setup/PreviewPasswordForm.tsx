@@ -20,7 +20,7 @@ export default function PreviewPasswordForm() {
 
     async function openInvitation() {
       const client = createClient();
-      if (invite.get("type") === "invite" && accessToken && refreshToken) {
+      if (["invite", "recovery"].includes(invite.get("type") ?? "") && accessToken && refreshToken) {
         const { error } = await client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
         if (error) { setStatus("missing"); return; }
       }
@@ -32,7 +32,7 @@ export default function PreviewPasswordForm() {
   }, []);
 
   if (status !== "ready") return <p role="status" className="mt-6 font-montserrat text-sm">
-    {status === "loading" ? "Checking your invitation…" : "Open a valid Betty Preview invitation link to set your password."}
+    {status === "loading" ? "Checking your invitation…" : "Open your Betty Preview invitation or password reset link to set your password."}
   </p>;
 
   return <form action={submit} className="mt-8 space-y-4 rounded-2xl bg-white/80 p-6 font-montserrat text-xs">
